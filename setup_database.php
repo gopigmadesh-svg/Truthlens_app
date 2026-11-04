@@ -1,28 +1,31 @@
 <?php
 header("Content-Type: application/json; charset=UTF-8");
 
-$host = "localhost";
-$username = "root";
-$password = "";
-$database = "truthlense";
+require_once __DIR__ . "/config/db.php";
 
-// Connect without database first to ensure database exists
-$conn = @new mysqli($host, $username, $password);
-if ($conn->connect_error) {
-    http_response_code(500);
-    echo json_encode([
-        "success" => false,
-        "message" => "Database server connection failed: " . $conn->connect_error
-    ]);
+if ($_SERVER["REQUEST_METHOD"] !== "GET") {
+    http_response_code(405);
+    echo json_encode(["success" => false, "message" => "GET method required"]);
     exit;
 }
 
-// 1. Create database
-$conn->query("CREATE DATABASE IF NOT EXISTS `truthlense` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
-$conn->select_db($database);
+$remoteAddress = $_SERVER["REMOTE_ADDR"] ?? "";
+if (!in_array($remoteAddress, ["127.0.0.1", "::1"], true)) {
+    http_response_code(403);
+    echo json_encode(["success" => false, "message" => "Database setup is available only from localhost"]);
+    exit;
+}
 
-// 2. Ensure users table exists with name column
-$conn->query("
+function setupDatabaseFailure($conn)
+{
+    error_log("TruthLens database setup failed: " . $conn->error);
+    $conn->close();
+    http_response_code(500);
+    echo json_encode(["success" => false, "message" => "Database setup failed"]);
+    exit;
+}
+
+if (!$conn->query("
     CREATE TABLE IF NOT EXISTS `users` (
         `id` INT AUTO_INCREMENT PRIMARY KEY,
         `name` VARCHAR(100) NULL DEFAULT '',
@@ -30,34 +33,34 @@ $conn->query("
         `password` VARCHAR(255) NOT NULL,
         `bio` TEXT NULL,
         `avatar_url` VARCHAR(255) NULL,
-        `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        `profile_picture` VARCHAR(255) NULL,
+        `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-");
-
-// Check if 'name' column exists in case users was created previously without it
-$result = $conn->query("SHOW COLUMNS FROM `users` LIKE 'name'");
-if ($result && $result->num_rows === 0) {
-    $conn->query("ALTER TABLE `users` ADD COLUMN `name` VARCHAR(100) NULL DEFAULT '' AFTER `id`");
+")) {
+    setupDatabaseFailure($conn);
 }
 
-$resultBio = $conn->query("SHOW COLUMNS FROM `users` LIKE 'bio'");
-if ($resultBio && $resultBio->num_rows === 0) {
-    $conn->query("ALTER TABLE `users` ADD COLUMN `bio` TEXT NULL AFTER `password`");
+$userColumns = ["name", "bio", "avatar_url", "profile_picture", "created_at"];
+foreach ($userColumns as $column) {
+    $result = $conn->query("SHOW COLUMNS FROM `users` LIKE '" . $conn->real_escape_string($column) . "'");
+    if (!$result) {
+        setupDatabaseFailure($conn);
+    }
+    if ($result->num_rows === 0) {
+        $definitions = [
+            "name" => "VARCHAR(100) NULL DEFAULT '' AFTER `id`",
+            "bio" => "TEXT NULL AFTER `password`",
+            "avatar_url" => "VARCHAR(255) NULL AFTER `bio`",
+            "profile_picture" => "VARCHAR(255) NULL AFTER `avatar_url`",
+            "created_at" => "TIMESTAMP DEFAULT CURRENT_TIMESTAMP"
+        ];
+        if (!$conn->query("ALTER TABLE `users` ADD COLUMN `" . $column . "` " . $definitions[$column])) {
+            setupDatabaseFailure($conn);
+        }
+    }
 }
 
-$resultAvatar = $conn->query("SHOW COLUMNS FROM `users` LIKE 'avatar_url'");
-if ($resultAvatar && $resultAvatar->num_rows === 0) {
-    $conn->query("ALTER TABLE `users` ADD COLUMN `avatar_url` VARCHAR(255) NULL AFTER `bio`");
-}
-
-$resultPic = $conn->query("SHOW COLUMNS FROM `users` LIKE 'profile_picture'");
-if ($resultPic && $resultPic->num_rows === 0) {
-    $conn->query("ALTER TABLE `users` ADD COLUMN `profile_picture` VARCHAR(255) NULL AFTER `avatar_url`");
-}
-
-// 3. Ensure scans table exists
-$conn->query("
+if (!$conn->query("
     CREATE TABLE IF NOT EXISTS `scans` (
         `id` INT AUTO_INCREMENT PRIMARY KEY,
         `user_id` INT NULL,
@@ -72,10 +75,11 @@ $conn->query("
         INDEX idx_scans_user (`user_id`),
         INDEX idx_scans_created (`created_at`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-");
+")) {
+    setupDatabaseFailure($conn);
+}
 
-// 4. Ensure saved_articles table exists
-$conn->query("
+if (!$conn->query("
     CREATE TABLE IF NOT EXISTS `saved_articles` (
         `id` INT AUTO_INCREMENT PRIMARY KEY,
         `user_id` INT NOT NULL,
@@ -87,10 +91,11 @@ $conn->query("
         `saved_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         INDEX idx_saved_user (`user_id`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-");
+")) {
+    setupDatabaseFailure($conn);
+}
 
-// 5. Ensure user_settings table exists
-$conn->query("
+if (!$conn->query("
     CREATE TABLE IF NOT EXISTS `user_settings` (
         `id` INT AUTO_INCREMENT PRIMARY KEY,
         `user_id` INT NOT NULL UNIQUE,
@@ -101,14 +106,15 @@ $conn->query("
         `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         INDEX idx_settings_user (`user_id`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-");
+")) {
+    setupDatabaseFailure($conn);
+}
 
 echo json_encode([
     "success" => true,
-    "message" => "TruthLens database and all tables verified successfully.",
+    "message" => "TruthLens database schema verified. Existing records were preserved.",
     "tables" => ["users", "scans", "saved_articles", "user_settings"]
 ]);
 
 $conn->close();
 ?>
-

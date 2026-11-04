@@ -1,295 +1,166 @@
 <?php
-/**
- * TruthLens Misinformation Checker Backend
- * File: upload_profile_picture.php
- * Description: Secure multipart/form-data profile picture upload and update API.
- */
-
 header("Content-Type: application/json; charset=UTF-8");
 
-// Response helper
-function sendJsonResponse($statusCode, $success, $message, $profilePictureUrl = null, $data = null)
+function uploadResponse($status, $success, $message, $data = null)
 {
-    http_response_code($statusCode);
-    $response = [
-        "success" => (bool)$success,
-        "message" => (string)$message
-    ];
-
-    if ($profilePictureUrl !== null) {
-        $response["profile_picture_url"] = (string)$profilePictureUrl;
-    }
-
+    http_response_code($status);
+    $response = ["success" => $success, "message" => $message];
     if ($data !== null) {
         $response["data"] = $data;
+        if (isset($data["avatar_url"])) {
+            $response["profile_picture_url"] = $data["avatar_url"];
+        }
     }
-
     echo json_encode($response, JSON_UNESCAPED_SLASHES);
     exit;
 }
 
-// 1. Enforce POST request method
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
-    sendJsonResponse(405, false, "Method Not Allowed. POST request required.");
+    uploadResponse(405, false, "POST method required");
 }
 
-// 2. Include database configuration
 require_once __DIR__ . "/config/db.php";
 
-if (!isset($conn) || !($conn instanceof mysqli)) {
-    sendJsonResponse(500, false, "Internal Server Error: Database connection unavailable.");
-}
-
-// 3. User Identification & Authentication Guard
-// Accept either user_id or email from POST fields
-$userId = isset($_POST["user_id"]) ? (int)$_POST["user_id"] : 0;
-$email = isset($_POST["email"]) ? trim($_POST["email"]) : "";
-
-// Check for Bearer token or authorization header if client supplied one
-$authHeader = $_SERVER["HTTP_AUTHORIZATION"] ?? ($_SERVER["REDIRECT_HTTP_AUTHORIZATION"] ?? "");
-$authToken = "";
-if (preg_match('/Bearer\s+(\S+)/i', $authHeader, $matches)) {
-    $authToken = $matches[1];
-}
-
-if ($userId <= 0 && empty($email)) {
-    sendJsonResponse(400, false, "Missing required identifier: 'user_id' or 'email' must be provided.");
-}
-
-// 4. Verify User Existence in Database using Prepared Statement
-// Check which columns exist in users table to prevent SQL failures
-$colAvatarCheck = $conn->query("SHOW COLUMNS FROM `users` LIKE 'avatar_url'");
-$hasAvatarCol = ($colAvatarCheck && $colAvatarCheck->num_rows > 0);
-
-$colPicCheck = $conn->query("SHOW COLUMNS FROM `users` LIKE 'profile_picture'");
-$hasPicCol = ($colPicCheck && $colPicCheck->num_rows > 0);
-
-// If profile_picture column does not exist yet, add it automatically
-if (!$hasPicCol) {
-    $conn->query("ALTER TABLE `users` ADD COLUMN `profile_picture` VARCHAR(255) NULL AFTER `avatar_url`");
-    $hasPicCol = true;
-}
-
-$selectCols = "id, email";
-if ($hasPicCol) $selectCols .= ", profile_picture";
-if ($hasAvatarCol) $selectCols .= ", avatar_url";
-
-if ($userId > 0) {
-    $userStmt = $conn->prepare("SELECT $selectCols FROM `users` WHERE `id` = ? LIMIT 1");
-    if (!$userStmt) {
-        sendJsonResponse(500, false, "Database statement preparation failed.");
+$userId = isset($_POST["user_id"]) ? filter_var($_POST["user_id"], FILTER_VALIDATE_INT) : false;
+if ($userId === false || $userId <= 0) {
+    if (!empty($_POST["email"]) && is_string($_POST["email"])) {
+        $email = trim($_POST["email"]);
+        $emailStmt = $conn->prepare("SELECT id FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1");
+        if ($emailStmt) {
+            $emailStmt->bind_param("s", $email);
+            $emailStmt->execute();
+            $res = $emailStmt->get_result();
+            if ($row = $res->fetch_assoc()) {
+                $userId = (int)$row["id"];
+            }
+            $emailStmt->close();
+        }
     }
-    $userStmt->bind_param("i", $userId);
-} else {
-    $userStmt = $conn->prepare("SELECT $selectCols FROM `users` WHERE `email` = ? LIMIT 1");
-    if (!$userStmt) {
-        sendJsonResponse(500, false, "Database statement preparation failed.");
-    }
-    $userStmt->bind_param("s", $email);
 }
 
-$userStmt->execute();
-$userResult = $userStmt->get_result();
-
-if (!$userResult || $userResult->num_rows === 0) {
-    $userStmt->close();
-    $conn->close();
-    sendJsonResponse(404, false, "User account not found. Please verify the user credentials.");
+if ($userId === false || $userId <= 0) {
+    uploadResponse(400, false, "A valid user_id form field is required");
 }
 
-$userData = $userResult->fetch_assoc();
-$resolvedUserId = (int)$userData["id"];
-$resolvedUserEmail = (string)$userData["email"];
-$oldProfilePic = $userData["profile_picture"] ?? ($userData["avatar_url"] ?? "");
-$userStmt->close();
-
-// 5. Validate File Upload Presence & Errors
 if (!isset($_FILES["profile_picture"])) {
-    sendJsonResponse(400, false, "Missing file: Form field 'profile_picture' is required.");
+    uploadResponse(400, false, "The profile_picture file field is required");
 }
 
-$fileError = $_FILES["profile_picture"]["error"];
-if ($fileError !== UPLOAD_ERR_OK) {
-    switch ($fileError) {
-        case UPLOAD_ERR_NO_FILE:
-            sendJsonResponse(400, false, "No image file selected for upload.");
-            break;
-        case UPLOAD_ERR_INI_SIZE:
-        case UPLOAD_ERR_FORM_SIZE:
-            sendJsonResponse(400, false, "File size exceeds server upload limit.");
-            break;
-        case UPLOAD_ERR_PARTIAL:
-            sendJsonResponse(400, false, "File upload was interrupted. Please try again.");
-            break;
-        default:
-            sendJsonResponse(500, false, "An error occurred during file upload (Error code: $fileError).");
-            break;
+$file = $_FILES["profile_picture"];
+if ($file["error"] !== UPLOAD_ERR_OK) {
+    if ($file["error"] === UPLOAD_ERR_INI_SIZE || $file["error"] === UPLOAD_ERR_FORM_SIZE) {
+        uploadResponse(413, false, "The uploaded file exceeds the 5 MB limit or the server upload limit");
     }
+    if ($file["error"] === UPLOAD_ERR_NO_FILE) {
+        uploadResponse(400, false, "No profile picture was selected");
+    }
+    uploadResponse(400, false, "The file upload did not complete successfully");
 }
 
-$tmpFilePath = $_FILES["profile_picture"]["tmp_name"];
-$originalFileName = $_FILES["profile_picture"]["name"] ?? "image";
-$fileSizeBytes = (int)$_FILES["profile_picture"]["size"];
-
-// 6. Enforce 5 MB Maximum File Size
-$maxSizeBytes = 5 * 1024 * 1024; // 5 MB
-if ($fileSizeBytes > $maxSizeBytes) {
-    sendJsonResponse(400, false, "File exceeds maximum permitted size of 5 MB.");
+$maxBytes = 5 * 1024 * 1024;
+if (!isset($file["size"]) || $file["size"] < 1 || $file["size"] > $maxBytes ||
+    !is_uploaded_file($file["tmp_name"])) {
+    uploadResponse(400, false, "The uploaded file is empty, invalid, or larger than 5 MB");
 }
 
-if ($fileSizeBytes <= 0 || !is_uploaded_file($tmpFilePath)) {
-    sendJsonResponse(400, false, "Invalid or empty uploaded file.");
-}
-
-// 7. Validate File Extension (Whitelisting: JPG, JPEG, PNG, WEBP)
-$rawExtension = strtolower(pathinfo($originalFileName, PATHINFO_EXTENSION));
-$allowedExtensions = ["jpg", "jpeg", "png", "webp"];
-
-if (!in_array($rawExtension, $allowedExtensions, true)) {
-    sendJsonResponse(400, false, "Invalid file format. Only JPEG, JPG, PNG, and WEBP images are allowed.");
-}
-
-// 8. Server-Side MIME-Type Validation (Do not trust client-reported Content-Type)
-$finfo = finfo_open(FILEINFO_MIME_TYPE);
-$detectedMime = $finfo ? finfo_file($finfo, $tmpFilePath) : mime_content_type($tmpFilePath);
-if ($finfo) {
-    finfo_close($finfo);
-}
-
-$allowedMimeTypes = [
-    "image/jpeg",
-    "image/pjpeg",
-    "image/png",
-    "image/x-png",
-    "image/webp"
+$extension = strtolower(pathinfo($file["name"] ?? "", PATHINFO_EXTENSION));
+$extensionMimeTypes = [
+    "jpg" => "image/jpeg",
+    "jpeg" => "image/jpeg",
+    "png" => "image/png",
+    "webp" => "image/webp"
 ];
-
-if (!in_array($detectedMime, $allowedMimeTypes, true)) {
-    sendJsonResponse(400, false, "Security rejection: The uploaded file is not a valid image format (Detected: $detectedMime).");
+if (!isset($extensionMimeTypes[$extension])) {
+    uploadResponse(400, false, "Only JPEG, PNG, and WEBP image files are allowed");
 }
 
-// 9. Validate Image Stream Integrity using getimagesize()
-$imageInfo = @getimagesize($tmpFilePath);
-if ($imageInfo === false || empty($imageInfo[0]) || empty($imageInfo[1])) {
-    sendJsonResponse(400, false, "The uploaded file is corrupt or not a recognized image.");
+$finfo = new finfo(FILEINFO_MIME_TYPE);
+$detectedMime = $finfo->file($file["tmp_name"]);
+$imageInfo = @getimagesize($file["tmp_name"]);
+if ($detectedMime !== $extensionMimeTypes[$extension] ||
+    $imageInfo === false ||
+    ($imageInfo["mime"] ?? "") !== $extensionMimeTypes[$extension]) {
+    uploadResponse(400, false, "The uploaded file content does not match an allowed image type");
 }
 
-// 10. Prepare Destination Directory
-$uploadDir = __DIR__ . "/uploads/profile_pictures/";
-if (!is_dir($uploadDir)) {
-    if (!@mkdir($uploadDir, 0755, true)) {
-        sendJsonResponse(500, false, "Server storage configuration error: Failed to create upload directory.");
-    }
+$userStmt = $conn->prepare("SELECT id FROM users WHERE id = ? LIMIT 1");
+if (!$userStmt) {
+    error_log("TruthLens upload user query preparation failed: " . $conn->error);
+    uploadResponse(500, false, "Profile picture upload failed");
+}
+$userStmt->bind_param("i", $userId);
+if (!$userStmt->execute()) {
+    error_log("TruthLens upload user query failed: " . $userStmt->error);
+    $userStmt->close();
+    uploadResponse(500, false, "Profile picture upload failed");
+}
+$userResult = $userStmt->get_result();
+$userExists = $userResult && $userResult->num_rows === 1;
+$userStmt->close();
+if (!$userExists) {
+    uploadResponse(404, false, "User account not found");
 }
 
-// Ensure .htaccess protection exists inside uploads directory
-$htaccessPath = $uploadDir . ".htaccess";
-if (!file_exists($htaccessPath)) {
-    $htaccessContent = "# Prevent direct script execution in upload directory\n" .
-        "<FilesMatch \"(?i)\\.(php|phtml|php3|php4|php5|php7|php8|phps|pht|phar|cgi|pl|py|sh|exe|bat|cmd)$\">\n" .
-        "    Order Deny,Allow\n" .
-        "    Deny from all\n" .
-        "</FilesMatch>\n" .
-        "Options -ExecCGI -Indexes\n";
-    @file_put_contents($htaccessPath, $htaccessContent);
+$uploadDirectory = __DIR__ . DIRECTORY_SEPARATOR . "uploads" . DIRECTORY_SEPARATOR . "profile_pictures";
+if (!is_dir($uploadDirectory) && !mkdir($uploadDirectory, 0755, true) && !is_dir($uploadDirectory)) {
+    error_log("TruthLens profile picture upload directory could not be created");
+    uploadResponse(500, false, "Profile picture storage is unavailable");
 }
 
-// 11. Generate Collision-Proof Unique Filename
-// Normalize extension
-$normalizedExt = ($rawExtension === "jpeg") ? "jpg" : $rawExtension;
 try {
-    $randomEntropy = bin2hex(random_bytes(8));
-} catch (Exception $e) {
-    $randomEntropy = substr(md5(uniqid((string)mt_rand(), true)), 0, 16);
+    $filename = "user_" . $userId . "_" . bin2hex(random_bytes(16)) . "." . $extension;
+} catch (Throwable $exception) {
+    error_log("TruthLens profile picture filename generation failed");
+    uploadResponse(500, false, "Profile picture upload failed");
 }
 
-$uniqueFileName = sprintf("user_%d_%d_%s.%s", $resolvedUserId, time(), $randomEntropy, $normalizedExt);
-$destinationPath = $uploadDir . $uniqueFileName;
-
-// 12. Move Uploaded File Securely
-if (!@move_uploaded_file($tmpFilePath, $destinationPath)) {
-    sendJsonResponse(500, false, "Failed to store uploaded file on the server. Please check filesystem permissions.");
+$destination = $uploadDirectory . DIRECTORY_SEPARATOR . $filename;
+if (!move_uploaded_file($file["tmp_name"], $destination)) {
+    error_log("TruthLens profile picture could not be moved to storage");
+    uploadResponse(500, false, "Profile picture could not be stored");
 }
 
-// Set restrictive read permissions on newly created file
-@chmod($destinationPath, 0644);
-
-// 13. Construct Accessible Public URL
-$protocol = (!empty($_SERVER["HTTPS"]) && $_SERVER["HTTPS"] !== "off") ? "https://" : "http://";
-$host = $_SERVER["HTTP_HOST"] ?? "localhost";
-$scriptDir = rtrim(str_replace("\\", "/", dirname($_SERVER["SCRIPT_NAME"])), "/");
-$relativeStoredPath = "uploads/profile_pictures/" . $uniqueFileName;
-$publicUrl = $protocol . $host . $scriptDir . "/" . $relativeStoredPath;
-
-// 14. Update users table in Database using Prepared Statement
-$updateCols = [];
-$bindParams = [];
-$bindTypes = "";
-
-if ($hasAvatarCol) {
-    $updateCols[] = "`avatar_url` = ?";
-    $bindParams[] = $publicUrl;
-    $bindTypes .= "s";
-}
-if ($hasPicCol) {
-    $updateCols[] = "`profile_picture` = ?";
-    $bindParams[] = $publicUrl;
-    $bindTypes .= "s";
-}
-if (empty($updateCols)) {
-    $updateCols[] = "`avatar_url` = ?";
-    $bindParams[] = $publicUrl;
-    $bindTypes .= "s";
+$documentRoot = realpath($_SERVER["DOCUMENT_ROOT"] ?? "");
+$backendRoot = realpath(__DIR__);
+if ($documentRoot === false || $backendRoot === false ||
+    strncasecmp($backendRoot, $documentRoot, strlen($documentRoot)) !== 0) {
+    unlink($destination);
+    error_log("TruthLens backend is not located under the configured document root");
+    uploadResponse(500, false, "Profile picture URL could not be generated");
 }
 
-$bindParams[] = $resolvedUserId;
-$bindTypes .= "i";
+$applicationPath = trim(str_replace("\\", "/", substr($backendRoot, strlen($documentRoot))), "/");
+$avatarRelUrl = "/" . ($applicationPath !== "" ? $applicationPath . "/" : "") .
+    "uploads/profile_pictures/" . $filename;
 
-$updateQuery = "UPDATE `users` SET " . implode(", ", $updateCols) . " WHERE `id` = ?";
-$updateStmt = $conn->prepare($updateQuery);
+$protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? "https" : "http";
+$host = $_SERVER['HTTP_HOST'] ?? "127.0.0.1";
+$fullAvatarUrl = $protocol . "://" . $host . $avatarRelUrl;
 
+$updateStmt = $conn->prepare(
+    "UPDATE users SET avatar_url = ?, profile_picture = ? WHERE id = ?"
+);
 if (!$updateStmt) {
-    // If update fails, clean up the newly saved file to avoid orphans
-    @unlink($destinationPath);
-    $conn->close();
-    sendJsonResponse(500, false, "Database update preparation failed.");
+    unlink($destination);
+    error_log("TruthLens profile picture update preparation failed: " . $conn->error);
+    uploadResponse(500, false, "Profile picture database update failed");
 }
 
-$updateStmt->bind_param($bindTypes, ...$bindParams);
-
-if (!$updateStmt->execute()) {
-    @unlink($destinationPath);
+$updateStmt->bind_param("ssi", $fullAvatarUrl, $fullAvatarUrl, $userId);
+if (!$updateStmt->execute() || $updateStmt->affected_rows !== 1) {
+    error_log("TruthLens profile picture database update failed: " . $updateStmt->error);
     $updateStmt->close();
-    $conn->close();
-    sendJsonResponse(500, false, "Failed to update profile picture in database.");
+    unlink($destination);
+    uploadResponse(500, false, "Profile picture database update failed");
 }
-
 $updateStmt->close();
 $conn->close();
 
-// 15. Optionally clean up old custom profile picture to reclaim disk space
-if (!empty($oldProfilePic)) {
-    $oldFileName = basename($oldProfilePic);
-    $oldFilePath = $uploadDir . $oldFileName;
-    if (!empty($oldFileName) && file_exists($oldFilePath) && $oldFileName !== $uniqueFileName && $oldFileName !== ".htaccess") {
-        @unlink($oldFilePath);
-    }
-}
-
-// 16. Return JSON response
-sendJsonResponse(
-    200,
-    true,
-    "Profile picture uploaded and updated successfully.",
-    $publicUrl,
-    [
-        "user_id" => $resolvedUserId,
-        "email" => $resolvedUserEmail,
-        "file_name" => $uniqueFileName,
-        "relative_path" => $relativeStoredPath,
-        "avatar_url" => $publicUrl,
-        "profile_picture_url" => $publicUrl
-    ]
-);
+uploadResponse(200, true, "Profile picture uploaded successfully", [
+    "user_id" => (int)$userId,
+    "avatar_url" => $fullAvatarUrl,
+    "profile_picture_url" => $fullAvatarUrl,
+    "relative_path" => $avatarRelUrl,
+    "file_name" => $filename
+]);
 ?>
-

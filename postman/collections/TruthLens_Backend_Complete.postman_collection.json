@@ -2,7 +2,7 @@
     "info": {
         "_postman_id": "truthlens-api-collection-v1",
         "name": "TruthLens Complete Backend APIs",
-        "description": "Production-ready Postman collection for the TruthLens Android app. Covers Authentication (Signup, Login, OTP, Forgot/Reset Password), User Profile, Claim Analysis, Scan History, Saved Articles, and App Settings.",
+        "description": "Postman collection for the TruthLens PHP backend. Includes full authentication, OTP request, OTP verification, and password reset workflows.",
         "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
     },
     "item": [
@@ -67,11 +67,31 @@
                     }
                 },
                 {
-                    "name": "1.3 Verify OTP",
+                    "name": "1.3 Request OTP / Forgot Password",
                     "request": {
                         "method": "POST",
                         "header": [
-                            { "key": "Content-Type", "value": "application/json" }
+                            { "key": "Content-Type", "value": "application/json" },
+                            { "key": "Accept", "value": "application/json" }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"email\": \"alex@example.com\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/auth/forgot_password.php",
+                            "host": ["{{baseUrl}}"],
+                            "path": ["auth", "forgot_password.php"]
+                        }
+                    }
+                },
+                {
+                    "name": "1.4 Verify OTP",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            { "key": "Content-Type", "value": "application/json" },
+                            { "key": "Accept", "value": "application/json" }
                         ],
                         "body": {
                             "mode": "raw",
@@ -85,20 +105,21 @@
                     }
                 },
                 {
-                    "name": "1.4 Forgot / Reset Password",
+                    "name": "1.5 Reset Password",
                     "request": {
                         "method": "POST",
                         "header": [
-                            { "key": "Content-Type", "value": "application/json" }
+                            { "key": "Content-Type", "value": "application/json" },
+                            { "key": "Accept", "value": "application/json" }
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n  \"email\": \"alex@example.com\",\n  \"new_password\": \"NewPass123!\",\n  \"confirm_password\": \"NewPass123!\"\n}"
+                            "raw": "{\n  \"email\": \"alex@example.com\",\n  \"otp\": \"123456\",\n  \"new_password\": \"NewPass123!\",\n  \"confirm_password\": \"NewPass123!\"\n}"
                         },
                         "url": {
-                            "raw": "{{baseUrl}}/auth/forgot_password.php",
+                            "raw": "{{baseUrl}}/auth/reset_password.php",
                             "host": ["{{baseUrl}}"],
-                            "path": ["auth", "forgot_password.php"]
+                            "path": ["auth", "reset_password.php"]
                         }
                     }
                 }
@@ -148,7 +169,6 @@
                             "mode": "formdata",
                             "formdata": [
                                 { "key": "user_id", "value": "{{userId}}", "type": "text" },
-                                { "key": "email", "value": "alex@example.com", "type": "text" },
                                 { "key": "profile_picture", "type": "file", "src": "" }
                             ]
                         },
@@ -301,4 +321,3 @@
         }
     ]
 }
-

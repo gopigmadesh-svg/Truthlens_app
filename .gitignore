@@ -1,0 +1,16 @@
+# Environment and Secrets
+.env
+.env.*
+.ev
+!.env.example
+
+# Uploads
+uploads/profile_pictures/*
+!uploads/profile_pictures/.htaccess
+
+# Logs & temporary files
+*.log
+scratch/
+.idea/
+.vscode/
+

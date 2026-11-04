@@ -31,8 +31,9 @@ if ($userId <= 0 || empty($title)) {
 
 $stmt = $conn->prepare("INSERT INTO saved_articles (user_id, title, summary, source, url, trust_score) VALUES (?, ?, ?, ?, ?, ?)");
 if (!$stmt) {
+    error_log("TruthLens article save preparation failed: " . $conn->error);
     http_response_code(500);
-    echo json_encode(["success" => false, "message" => "Prepare statement failed: " . $conn->error]);
+    echo json_encode(["success" => false, "message" => "Article could not be saved"]);
     exit;
 }
 
@@ -50,11 +51,11 @@ if ($stmt->execute()) {
         ]
     ]);
 } else {
+    error_log("TruthLens article save failed: " . $stmt->error);
     http_response_code(500);
-    echo json_encode(["success" => false, "message" => "Save failed: " . $stmt->error]);
+    echo json_encode(["success" => false, "message" => "Article could not be saved"]);
 }
 
 $stmt->close();
 $conn->close();
 ?>
-

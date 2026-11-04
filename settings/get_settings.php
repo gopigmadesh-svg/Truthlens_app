@@ -9,16 +9,52 @@ if ($_SERVER["REQUEST_METHOD"] !== "GET") {
     exit;
 }
 
-$userId = isset($_GET["user_id"]) ? (int)$_GET["user_id"] : 0;
-if ($userId <= 0) {
+$userId = isset($_GET["user_id"]) ? filter_var($_GET["user_id"], FILTER_VALIDATE_INT) : false;
+if ($userId === false || $userId <= 0) {
     http_response_code(400);
     echo json_encode(["success" => false, "message" => "Valid user_id required"]);
     exit;
 }
 
+$userStmt = $conn->prepare("SELECT id FROM users WHERE id = ? LIMIT 1");
+if (!$userStmt) {
+    error_log("TruthLens settings user query preparation failed: " . $conn->error);
+    http_response_code(500);
+    echo json_encode(["success" => false, "message" => "Settings lookup failed"]);
+    exit;
+}
+$userStmt->bind_param("i", $userId);
+if (!$userStmt->execute()) {
+    error_log("TruthLens settings user query failed: " . $userStmt->error);
+    $userStmt->close();
+    http_response_code(500);
+    echo json_encode(["success" => false, "message" => "Settings lookup failed"]);
+    exit;
+}
+$userResult = $userStmt->get_result();
+$userExists = $userResult && $userResult->num_rows === 1;
+$userStmt->close();
+if (!$userExists) {
+    http_response_code(404);
+    echo json_encode(["success" => false, "message" => "User account not found"]);
+    exit;
+}
+
 $stmt = $conn->prepare("SELECT theme, notifications_enabled, language, interests FROM user_settings WHERE user_id = ?");
+if (!$stmt) {
+    error_log("TruthLens settings query preparation failed: " . $conn->error);
+    http_response_code(500);
+    echo json_encode(["success" => false, "message" => "Settings lookup failed"]);
+    exit;
+}
 $stmt->bind_param("i", $userId);
-$stmt->execute();
+if (!$stmt->execute()) {
+    error_log("TruthLens settings query failed: " . $stmt->error);
+    $stmt->close();
+    http_response_code(500);
+    echo json_encode(["success" => false, "message" => "Settings lookup failed"]);
+    exit;
+}
 $result = $stmt->get_result();
 
 if ($row = $result->fetch_assoc()) {
@@ -50,4 +86,3 @@ if ($row = $result->fetch_assoc()) {
 $stmt->close();
 $conn->close();
 ?>
-

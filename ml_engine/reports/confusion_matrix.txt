@@ -1,0 +1,8 @@
+CONFUSION MATRIX (Test Set N=1257):
+TN (Actual Fake -> Pred Fake): 594
+FP (Actual Fake -> Pred Real): 32
+FN (Actual Real -> Pred Fake): 57
+TP (Actual Real -> Pred Real): 574
+
+Accuracy: 92.92%
+F1-Score: 92.92%

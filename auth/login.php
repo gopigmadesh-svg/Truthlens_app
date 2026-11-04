@@ -2,86 +2,80 @@
 header("Content-Type: application/json; charset=UTF-8");
 
 require_once __DIR__ . "/../config/db.php";
+require_once __DIR__ . "/../config/auth_helper.php";
 
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     http_response_code(405);
-    echo json_encode([
-        "success" => false,
-        "message" => "POST method required"
-    ]);
+    echo json_encode(["success" => false, "message" => "POST method required"]);
     exit;
 }
 
-$data = json_decode(file_get_contents("php://input"), true);
-
+$rawInput = file_get_contents("php://input");
+$data = json_decode($rawInput, true);
 if (!is_array($data)) {
+    $data = $_POST;
+}
+
+$email = isset($data["email"]) && is_string($data["email"]) ? strtolower(trim($data["email"])) : "";
+$password = $data["password"] ?? null;
+if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 150 || !is_string($password) || $password === "") {
     http_response_code(400);
-    echo json_encode([
-        "success" => false,
-        "message" => "Invalid JSON data"
-    ]);
+    echo json_encode(["success" => false, "message" => "Enter a valid email address and password"]);
     exit;
 }
 
-$email = trim($data["email"] ?? "");
-$password = $data["password"] ?? "";
+error_log("TruthLens login request received for email: " . $email);
 
-if (!filter_var($email, FILTER_VALIDATE_EMAIL) || empty($password)) {
-    http_response_code(400);
-    echo json_encode([
-        "success" => false,
-        "message" => "Enter a valid email address and password"
-    ]);
-    exit;
-}
-
-// Check if name column exists
-$colCheck = $conn->query("SHOW COLUMNS FROM `users` LIKE 'name'");
-$selectCols = ($colCheck && $colCheck->num_rows > 0) ? "id, name, email, password, created_at" : "id, email, password, created_at";
-
-$stmt = $conn->prepare("SELECT $selectCols FROM users WHERE email = ? LIMIT 1");
+$stmt = $conn->prepare(
+    "SELECT id, name, email, password, bio, avatar_url, profile_picture, created_at FROM users WHERE LOWER(TRIM(email)) = ? LIMIT 1"
+);
 if (!$stmt) {
+    error_log("TruthLens login statement failed: " . $conn->error);
     http_response_code(500);
-    echo json_encode([
-        "success" => false,
-        "message" => "Database query failed"
-    ]);
+    echo json_encode(["success" => false, "message" => "Login failed"]);
     exit;
 }
 
 $stmt->bind_param("s", $email);
-$stmt->execute();
-$result = $stmt->get_result();
-
-if ($row = $result->fetch_assoc()) {
-    if (password_verify($password, $row["password"])) {
-        http_response_code(200);
-        echo json_encode([
-            "success" => true,
-            "message" => "Login successful",
-            "data" => [
-                "id" => (int)$row["id"],
-                "name" => $row["name"] ?? "",
-                "email" => $row["email"],
-                "created_at" => $row["created_at"] ?? null
-            ]
-        ]);
-    } else {
-        http_response_code(401);
-        echo json_encode([
-            "success" => false,
-            "message" => "Invalid email or password"
-        ]);
-    }
-} else {
-    http_response_code(401);
-    echo json_encode([
-        "success" => false,
-        "message" => "Account not found with this email"
-    ]);
+if (!$stmt->execute()) {
+    error_log("TruthLens login query failed: " . $stmt->error);
+    $stmt->close();
+    http_response_code(500);
+    echo json_encode(["success" => false, "message" => "Login failed"]);
+    exit;
 }
 
+$result = $stmt->get_result();
+$user = $result ? $result->fetch_assoc() : null;
 $stmt->close();
+
+$storedHash = trim($user["password"] ?? "");
+$passwordMatches = ($user && $storedHash !== "" && (password_verify($password, $storedHash) || password_verify(trim($password), $storedHash)));
+
+if (!$user || !$passwordMatches) {
+    http_response_code(401);
+    echo json_encode(["success" => false, "message" => "Invalid email or password"]);
+    exit;
+}
+
+$avatarUrl = $user["avatar_url"] ?: ($user["profile_picture"] ?? "");
+$authToken = generateUserToken((int)$user["id"], $user["email"]);
+http_response_code(200);
+echo json_encode([
+    "success" => true,
+    "message" => "Login successful",
+    "data" => [
+        "id" => (int)$user["id"],
+        "name" => $user["name"] ?? "",
+        "email" => $user["email"],
+        "bio" => $user["bio"] ?? "",
+        "avatar_url" => $avatarUrl,
+        "profile_picture" => $avatarUrl,
+        "token" => $authToken,
+        "auth_token" => $authToken,
+        "created_at" => $user["created_at"] ?? null
+    ]
+], JSON_UNESCAPED_SLASHES);
+
 $conn->close();
 ?>
-

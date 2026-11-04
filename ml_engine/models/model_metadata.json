@@ -1,0 +1,224 @@
+{
+    "project": "TruthLens Misinformation Checker",
+    "model_type": "Logistic Regression + TF-IDF",
+    "created_at": "2026-11-04T10:47:12.000663",
+    "random_state": 42,
+    "dataset": {
+        "source": "cleaned_news.csv",
+        "total_samples": 6285,
+        "train_samples": 5028,
+        "test_samples": 1257,
+        "class_distribution": {
+            "FAKE (0)": 3132,
+            "REAL (1)": 3153
+        }
+    },
+    "hyperparameters": {
+        "C": 1.0,
+        "solver": "lbfgs",
+        "max_iter": 1000,
+        "class_weight": "balanced",
+        "ngram_range": [
+            1,
+            2
+        ],
+        "max_features": 50000,
+        "sublinear_tf": true
+    },
+    "evaluation_metrics": {
+        "accuracy": 0.9291964996022275,
+        "precision_macro": 0.9298185578926557,
+        "recall_macro": 0.9292744920330325,
+        "f1_score_macro": 0.9291785706824744,
+        "precision_weighted": 0.9298876754804811,
+        "recall_weighted": 0.9291964996022275,
+        "f1_score_weighted": 0.9291740884525362,
+        "per_class": {
+            "FAKE": {
+                "precision": 0.9124423963133641,
+                "recall": 0.9488817891373802,
+                "f1_score": 0.9303054032889585,
+                "support": 626
+            },
+            "REAL": {
+                "precision": 0.9471947194719472,
+                "recall": 0.9096671949286846,
+                "f1_score": 0.9280517380759903,
+                "support": 631
+            }
+        },
+        "confusion_matrix": {
+            "true_negative": 594,
+            "false_positive": 32,
+            "false_negative": 57,
+            "true_positive": 574
+        }
+    },
+    "top_features": {
+        "fake_indicators": [
+            [
+                "october",
+                -4.210572008958479
+            ],
+            [
+                "hillary",
+                -2.546572890784405
+            ],
+            [
+                "november",
+                -2.534995390972889
+            ],
+            [
+                "article",
+                -2.348403010973115
+            ],
+            [
+                "share",
+                -2.202386345704241
+            ],
+            [
+                "election",
+                -2.083247708549985
+            ],
+            [
+                "russia",
+                -2.027211044966175
+            ],
+            [
+                "wikileaks",
+                -1.8491277296158477
+            ],
+            [
+                "source",
+                -1.759161366129497
+            ],
+            [
+                "podesta",
+                -1.6194148889946187
+            ],
+            [
+                "oct",
+                -1.60000830122764
+            ],
+            [
+                "fbi",
+                -1.5736840739861564
+            ],
+            [
+                "posted",
+                -1.5499970203729054
+            ],
+            [
+                "com",
+                -1.4660859583154982
+            ],
+            [
+                "email",
+                -1.448844395061435
+            ],
+            [
+                "th",
+                -1.4072162891597662
+            ],
+            [
+                "photo",
+                -1.3184167816474555
+            ],
+            [
+                "voting",
+                -1.2910428470328954
+            ],
+            [
+                "advertisement",
+                -1.258743046782723
+            ],
+            [
+                "comey",
+                -1.2387249717613753
+            ]
+        ],
+        "real_indicators": [
+            [
+                "said",
+                4.155051388814901
+            ],
+            [
+                "gop",
+                3.055672004483133
+            ],
+            [
+                "obama",
+                2.6822840250177875
+            ],
+            [
+                "republican",
+                2.5541102984636908
+            ],
+            [
+                "cruz",
+                2.2979738933336464
+            ],
+            [
+                "republicans",
+                2.076806449941747
+            ],
+            [
+                "candidates",
+                2.0413463672728422
+            ],
+            [
+                "tuesday",
+                2.027915482060405
+            ],
+            [
+                "debate",
+                2.008902629827532
+            ],
+            [
+                "sen",
+                1.9974920502480682
+            ],
+            [
+                "sanders",
+                1.9765601921912856
+            ],
+            [
+                "president",
+                1.971238928832561
+            ],
+            [
+                "percent",
+                1.8673713274820518
+            ],
+            [
+                "fox news",
+                1.8195234045500996
+            ],
+            [
+                "fox",
+                1.7962114957146207
+            ],
+            [
+                "state",
+                1.7703790720720538
+            ],
+            [
+                "conservative",
+                1.7120668708652527
+            ],
+            [
+                "nomination",
+                1.7001819851850908
+            ],
+            [
+                "cnn",
+                1.6781946160247914
+            ],
+            [
+                "thursday",
+                1.6635900933068135
+            ]
+        ]
+    },
+    "limitations_and_disclaimer": "This model classifies text based on stylistic, lexical, and reporting vocabulary patterns learned from historical news datasets. It does NOT possess real-time factual ground truth verification or live search capabilities. Predictions must be treated as linguistic pattern assessments rather than definitive claims of factual truth."
+}
