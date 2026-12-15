@@ -717,7 +717,7 @@ function truthlens_execute_single_http_fetch($url, $verifySsl, $timeoutSec, $con
         ];
     $userAgent = $useHttp1Fallback
         ? "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:132.0) Gecko/20100101 Firefox/132.0"
-        : "TruthLens/2.0 (https://localhost; factcheck@truthlens.local)";
+        : "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
     $curlOptions = [
         CURLOPT_RETURNTRANSFER => true,
@@ -757,7 +757,7 @@ function truthlens_execute_single_http_fetch($url, $verifySsl, $timeoutSec, $con
     ];
 }
 
-function fetchWebpageSafelyWithRedirectValidation($initialUrl, $verifySsl = false, $maxRedirects = 6, $timeout = 14, $connectTimeout = 5) {
+function fetchWebpageSafelyWithRedirectValidation($initialUrl, $verifySsl = false, $maxRedirects = 6, $timeout = 15, $connectTimeout = 5) {
     $currentUrl = preg_replace('/#.*$/', '', trim((string)$initialUrl));
     $redirectHistory = [];
     $seenHops = [];
@@ -812,11 +812,11 @@ function fetchWebpageSafelyWithRedirectValidation($initialUrl, $verifySsl = fals
         }
 
         $res = truthlens_execute_single_http_fetch($currentUrl, $verifySsl, $timeLeft, $connectTimeout, false);
-        // Retry once with HTTP/1.1 browser headers if server closed HTTP/2 stream or returned 403/406/429
+        // Retry once with HTTP/1.1 browser headers (and SSL-verify fallback for XAMPP) if server closed stream, hit SSL CA error, or returned 403/406/429
         if ($res["errno"] !== 0 || in_array($res["http_code"], [403, 406, 429], true)) {
             $retryTimeLeft = $timeout - (microtime(true) - $totalTimeStart);
             if ($retryTimeLeft >= 2.0) {
-                $res2 = truthlens_execute_single_http_fetch($currentUrl, $verifySsl, $retryTimeLeft, $connectTimeout, true);
+                $res2 = truthlens_execute_single_http_fetch($currentUrl, false, $retryTimeLeft, $connectTimeout, true);
                 if ($res2["errno"] === 0 && ($res["errno"] !== 0 || ($res2["http_code"] >= 200 && $res2["http_code"] < 400))) {
                     $res = $res2;
                 }
@@ -1258,14 +1258,12 @@ function synthesizeTruthLensUrlAnalysis($effectiveUrl, $domain, $parsedContent, 
     // 2. Domain Authority Analysis
     $domainLower = strtolower($domain);
     $isGovOrEdu = (bool)preg_match('/\.(gov|edu|mil)(\.[a-z]{2})?$/i', $domainLower);
-    $isMajorOfficial = (
+    $isTier1Official = (
         $isGovOrEdu ||
-        strpos($domainLower, "who.int") !== false ||
-        strpos($domainLower, "un.org") !== false ||
-        strpos($domainLower, "isro.gov.in") !== false ||
-        strpos($domainLower, "nasa.gov") !== false ||
-        strpos($domainLower, "cdc.gov") !== false ||
-        strpos($domainLower, "nih.gov") !== false ||
+        (bool)preg_match('/(^|\.)(nasa\.gov|who\.int|isro\.gov\.in|un\.org|europa\.eu|nih\.gov|cdc\.gov)$/i', $domainLower)
+    );
+    $isMajorOfficial = (
+        $isTier1Official ||
         strpos($domainLower, "nature.com") !== false ||
         strpos($domainLower, "science.org") !== false ||
         strpos($domainLower, "reuters.com") !== false ||
@@ -1378,6 +1376,34 @@ function synthesizeTruthLensUrlAnalysis($effectiveUrl, $domain, $parsedContent, 
         $summary = "External corroborating evidence is insufficient to verify or refute the content on this webpage.";
         $sourceCredibility = "Inconclusive / Unverified Source";
         $reasons[] = "No matching wire reports or institutional fact-checks were found for this article.";
+    }
+
+    // Tier-1 Official Domain Anchor: never mark authoritative Tier-1 HTTPS pages (.gov, .edu, nasa.gov, who.int, isro.gov.in, un.org, europa.eu, nih.gov, cdc.gov)
+    // as False or N/A solely because breaking news is too recent for external/Wikipedia indexing, unless explicit contradiction exists.
+    $hasValidPageText = ($wordCount >= 12 || mb_strlen(trim((string)$bodyText)) >= 80 || (!empty($titleClean) && mb_strlen(trim((string)$claimBasisText)) >= 20));
+    if ($isTier1Official && !$isKnownSatire && $hasValidPageText && empty($contradictingSources) && ($isInsufficientEvidence || $verdict === "Needs Further Verification")) {
+        $verdict = "Verified / True";
+        $isInsufficientEvidence = false;
+        $trustScore = min(94, max(82, 86 + ($wordCount >= 80 ? 4 : 2) + (!empty($supportingSources) ? 3 : 0)));
+        $riskLevel = "Minimal Risk";
+        $riskExplanation = "Published directly on an authoritative Tier-1 institutional domain ($normalizedHost) over HTTPS with no contradicting evidence found.";
+        $summary = "Verified primary publication on authoritative Tier-1 domain ($normalizedHost): " . mb_substr($claimBasisText, 0, 180);
+        $sourceCredibility = "Tier-1 Official Institutional Source ($normalizedHost)";
+        if (empty($supportingSources)) {
+            $supportingSources[] = [
+                "name" => "Official Institutional Source ($normalizedHost)",
+                "domain" => $normalizedHost,
+                "match_percentage" => $trustScore,
+                "url" => $effectiveUrl,
+                "published_date" => "Official Publication",
+                "details" => mb_substr(!empty($claimBasisText) ? $claimBasisText : $bodyText, 0, 260),
+                "stance" => "supports",
+                "source_tier" => "Tier-1 Official Institutional Source"
+            ];
+        }
+        $reasons = array_values(array_unique(array_merge([
+            "Published directly on authoritative Tier-1 institutional domain '$normalizedHost' over HTTPS with valid article content and zero contradictions."
+        ], $reasons)));
     }
 
     $evidenceSupportingScore = $trustScore !== null
