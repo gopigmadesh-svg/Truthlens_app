@@ -2,6 +2,7 @@
 header("Content-Type: application/json; charset=UTF-8");
 
 require_once __DIR__ . "/../config/db.php";
+require_once __DIR__ . "/../config/auth_helper.php";
 
 if ($_SERVER["REQUEST_METHOD"] !== "GET") {
     http_response_code(405);
@@ -9,29 +10,21 @@ if ($_SERVER["REQUEST_METHOD"] !== "GET") {
     exit;
 }
 
-$userId = isset($_GET["user_id"]) ? filter_var($_GET["user_id"], FILTER_VALIDATE_INT) : false;
+$requestedUserId = isset($_GET["user_id"]) ? filter_var($_GET["user_id"], FILTER_VALIDATE_INT) : 0;
+$requestedUserId = ($requestedUserId === false) ? 0 : $requestedUserId;
 $email = isset($_GET["email"]) && is_string($_GET["email"]) ? trim($_GET["email"]) : "";
-if (($userId === false || $userId <= 0) && ($email === "" || !filter_var($email, FILTER_VALIDATE_EMAIL))) {
+
+if ($email !== "" && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
     http_response_code(400);
-    echo json_encode(["success" => false, "message" => "A valid user_id or email is required"]);
+    echo json_encode(["success" => false, "message" => "Invalid email parameter"]);
     exit;
 }
 
-if ($userId !== false && $userId > 0) {
-    $stmt = $conn->prepare(
-        "SELECT id, name, email, bio, avatar_url, profile_picture, created_at FROM users WHERE id = ? LIMIT 1"
-    );
-    if ($stmt) {
-        $stmt->bind_param("i", $userId);
-    }
-} else {
-    $stmt = $conn->prepare(
-        "SELECT id, name, email, bio, avatar_url, profile_picture, created_at FROM users WHERE email = ? LIMIT 1"
-    );
-    if ($stmt) {
-        $stmt->bind_param("s", $email);
-    }
-}
+$authenticatedUserId = requireAuthenticatedUser($requestedUserId, null, "view profile");
+
+$stmt = $conn->prepare(
+    "SELECT id, name, email, bio, avatar_url, profile_picture, created_at FROM users WHERE id = ? LIMIT 1"
+);
 
 if (!$stmt) {
     error_log("TruthLens profile query preparation failed: " . $conn->error);
@@ -39,6 +32,8 @@ if (!$stmt) {
     echo json_encode(["success" => false, "message" => "Profile lookup failed"]);
     exit;
 }
+
+$stmt->bind_param("i", $authenticatedUserId);
 
 if (!$stmt->execute()) {
     error_log("TruthLens profile query failed: " . $stmt->error);
@@ -54,6 +49,12 @@ $stmt->close();
 if (!$user) {
     http_response_code(404);
     echo json_encode(["success" => false, "message" => "User account not found"]);
+    exit;
+}
+
+if ($email !== "" && strcasecmp((string)($user["email"] ?? ""), $email) !== 0) {
+    http_response_code(403);
+    echo json_encode(["success" => false, "message" => "Forbidden: Cannot view another user's profile"]);
     exit;
 }
 
@@ -73,6 +74,7 @@ if (!$scanStmt || !$savedStmt || !$settingsStmt) {
 $scanStmt->bind_param("i", $resolvedUserId);
 $savedStmt->bind_param("i", $resolvedUserId);
 $settingsStmt->bind_param("i", $resolvedUserId);
+
 if (!$scanStmt->execute()) {
     error_log("TruthLens profile scan count failed: " . $scanStmt->error);
     $scanStmt->close();
@@ -120,12 +122,11 @@ if (!empty($settings["interests"])) {
 
 $avatarUrl = $user["avatar_url"] ?: ($user["profile_picture"] ?? "");
 if (!empty($avatarUrl)) {
-    $protocol = (!empty($_SERVER["HTTPS"]) && $_SERVER["HTTPS"] !== "off") ? "https" : "http";
-    $host = $_SERVER["HTTP_HOST"] ?? "127.0.0.1";
+    $safeOrigin = truthlens_get_safe_origin();
     if (preg_match('/^https?:\/\/[^\/]+(\/.*)$/i', $avatarUrl, $matches)) {
-        $avatarUrl = $protocol . "://" . $host . $matches[1];
+        $avatarUrl = $safeOrigin . $matches[1];
     } elseif (!preg_match('/^https?:\/\//i', $avatarUrl)) {
-        $avatarUrl = $protocol . "://" . $host . "/" . ltrim($avatarUrl, "/");
+        $avatarUrl = $safeOrigin . "/" . ltrim($avatarUrl, "/");
     }
 }
 $conn->close();

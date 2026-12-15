@@ -1,5 +1,6 @@
 
 <?php
+@date_default_timezone_set(getenv("TRUTHLENS_TIMEZONE") ?: "Asia/Kolkata");
 ini_set("display_errors", "0");
 ini_set("log_errors", "1");
 mysqli_report(MYSQLI_REPORT_OFF);

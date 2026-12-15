@@ -2,6 +2,7 @@
 header("Content-Type: application/json; charset=UTF-8");
 
 require_once __DIR__ . "/../config/db.php";
+require_once __DIR__ . "/../config/auth_helper.php";
 
 if ($_SERVER["REQUEST_METHOD"] !== "GET") {
     http_response_code(405);
@@ -9,12 +10,9 @@ if ($_SERVER["REQUEST_METHOD"] !== "GET") {
     exit;
 }
 
-$userId = isset($_GET["user_id"]) ? filter_var($_GET["user_id"], FILTER_VALIDATE_INT) : false;
-if ($userId === false || $userId <= 0) {
-    http_response_code(400);
-    echo json_encode(["success" => false, "message" => "Valid user_id required"]);
-    exit;
-}
+$requestedUserId = isset($_GET["user_id"]) ? filter_var($_GET["user_id"], FILTER_VALIDATE_INT) : 0;
+$requestedUserId = ($requestedUserId === false) ? 0 : $requestedUserId;
+$userId = requireAuthenticatedUser($requestedUserId, null, "view user settings");
 
 $userStmt = $conn->prepare("SELECT id FROM users WHERE id = ? LIMIT 1");
 if (!$userStmt) {

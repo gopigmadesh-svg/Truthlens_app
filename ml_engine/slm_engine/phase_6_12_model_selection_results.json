@@ -1,0 +1,29 @@
+{
+    "phase": "6.12",
+    "title": "Final Model Selection and Deployment Decision",
+    "evaluation_basis": "Fair comparison on 38 common claims",
+    "phase_6_6": {
+        "accuracy_percent": 81.58,
+        "correct_predictions": 31,
+        "average_latency_sec": 0.4506
+    },
+    "phase_6_8": {
+        "accuracy_percent": 94.74,
+        "correct_predictions": 36,
+        "average_latency_sec": 4.6008
+    },
+    "comparison": {
+        "accuracy_improvement_percentage_points": 13.16,
+        "latency_ratio": 10.21,
+        "common_claims": 38
+    },
+    "selected_model": "Phase 6.8",
+    "deployment_decision": "Phase 6.8 selected for higher prediction accuracy. Phase 6.6 is retained as the faster alternative when response speed is prioritized.",
+    "reason": [
+        "Phase 6.8 achieved higher accuracy.",
+        "Phase 6.8 made fewer incorrect predictions.",
+        "Phase 6.6 provides faster inference.",
+        "Model selection depends on accuracy and latency requirements."
+    ],
+    "generated_at": "2026-11-27T12:57:43.114453"
+}

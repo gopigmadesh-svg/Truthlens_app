@@ -1,0 +1,54 @@
+{
+    "model": "Qwen 2.5 1.5B Instruct GGUF Q4_K_M",
+    "device": "CPU (Intel i5-11400F, 6 threads, AVX2)",
+    "cuda_required": false,
+    "model_file_size_mb": 1065.5600891113281,
+    "model_ram_footprint_mb": 1307.2,
+    "peak_process_ram_mb": 1707.0,
+    "average_tokens_per_second": 16.91,
+    "average_response_time_sec": 7.11,
+    "tests": [
+        {
+            "test_id": "test_1_greeting",
+            "name": "Conversational Greeting",
+            "prompt": "Hello! What can you do as an AI assistant?",
+            "reply": "I can provide information and verify facts based on the evidence available. I can help you find answers to questions, but I cannot engage in personal conversations or provide opinions. I can also help with general knowledge and factual inquiries. Please let me know how I can assist you further.",
+            "metrics": {
+                "response_time_sec": 3.526,
+                "completion_tokens": 55,
+                "prompt_tokens": 53,
+                "tokens_per_second": 15.6,
+                "process_ram_mb": 1701.9,
+                "ram_delta_mb": 355.61
+            }
+        },
+        {
+            "test_id": "test_2_concept",
+            "name": "Conceptual Definition",
+            "prompt": "What is misinformation and why is fact-checking important?",
+            "reply": "Misinformation refers to false or misleading information that can cause harm or be harmful to individuals, communities, or societies. It can include a wide range of information that is not accurate, such as false news, fake data, or incorrect information about events, products, or services.\n\nFact-checking is crucial for several reasons:\n\n1. **Improving the Accuracy of Information**: Fact-checking helps to identify and correct inaccuracies in reports, articles, and other forms of media. It ensures that information presented is based on reliable sources and is accurate.\n\n2. **Reducing Misinformation Spread**: By providing accurate information, fact-checking helps to reduce the spread of misinformation, which can lead to confusion, misunderstandings, and potentially harmful actions.\n\n3. **Promoting Trust**: Reliable sources of information help build trust in media and institutions. When people trust the information they receive, they are more likely to take informed decisions and participate in society.\n\n4. **Economic Benefits**: Inaccurate or misleading",
+            "metrics": {
+                "response_time_sec": 11.182,
+                "completion_tokens": 200,
+                "prompt_tokens": 53,
+                "tokens_per_second": 17.89,
+                "process_ram_mb": 1705.1,
+                "ram_delta_mb": 3.13
+            }
+        },
+        {
+            "test_id": "test_3_fact_check",
+            "name": "Fact-Checking Knowledge Query",
+            "prompt": "Is it true that humans have landed on the Moon?",
+            "reply": "Yes, it is true that humans have landed on the Moon. Apollo 11, launched on July 16, 1969, became the first mission to successfully land humans on the Moon and return them safely to Earth. This mission was led by NASA and consisted of three astronauts: Neil Armstrong, Buzz Aldrin, and Michael Collins. They landed on July 20, 1969, and Armstrong became the first person to step on the Moon's surface. This event was a monumental achievement and a key moment in human history.",
+            "metrics": {
+                "response_time_sec": 6.617,
+                "completion_tokens": 114,
+                "prompt_tokens": 53,
+                "tokens_per_second": 17.23,
+                "process_ram_mb": 1707.0,
+                "ram_delta_mb": 1.97
+            }
+        }
+    ]
+}

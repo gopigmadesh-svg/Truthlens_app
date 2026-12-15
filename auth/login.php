@@ -60,6 +60,7 @@ if (!$user || !$passwordMatches) {
 
 $avatarUrl = $user["avatar_url"] ?: ($user["profile_picture"] ?? "");
 $authToken = generateUserToken((int)$user["id"], $user["email"]);
+$recoveryToken = issueDeviceRecoveryToken($conn, $user["email"]);
 http_response_code(200);
 echo json_encode([
     "success" => true,
@@ -73,6 +74,7 @@ echo json_encode([
         "profile_picture" => $avatarUrl,
         "token" => $authToken,
         "auth_token" => $authToken,
+        "recovery_token" => $recoveryToken,
         "created_at" => $user["created_at"] ?? null
     ]
 ], JSON_UNESCAPED_SLASHES);

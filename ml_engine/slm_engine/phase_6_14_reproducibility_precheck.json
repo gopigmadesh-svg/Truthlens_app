@@ -1,0 +1,12 @@
+{
+    "phase": "6.14",
+    "phase_name": "Independent Reproducibility Pre-Check",
+    "timestamp": "2026-11-27T13:26:22.196772",
+    "files_verified": true,
+    "previous_selected_model": "Phase 6.8",
+    "previous_accuracy_percent": 94.74,
+    "previous_latency_seconds": 4.6008,
+    "actual_prediction_rerun": false,
+    "status": "PRECHECK COMPLETED",
+    "next_requirement": "Reuse the original Phase 6.8 evaluation code and dataset for independent prediction rerun."
+}

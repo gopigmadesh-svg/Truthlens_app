@@ -1,0 +1,420 @@
+{
+    "phase": "6.6",
+    "total_claims": 50,
+    "correct": 40,
+    "wrong": 10,
+    "accuracy": 80.0,
+    "average_latency": 0.4305,
+    "total_evaluation_time": 21.53,
+    "model_load_time": 1.44,
+    "ram_before_load_mb": 39.03,
+    "ram_after_load_mb": 1345.89,
+    "label_distribution": {
+        "TRUE": 10,
+        "FALSE": 36,
+        "UNVERIFIED": 2,
+        "UNKNOWN": 2
+    },
+    "results": [
+        {
+            "id": "unseen-001",
+            "expected": "TRUE",
+            "predicted": "TRUE",
+            "correct": true,
+            "latency": 1.1386761665344238,
+            "response": "TRUE"
+        },
+        {
+            "id": "unseen-002",
+            "expected": "TRUE",
+            "predicted": "TRUE",
+            "correct": true,
+            "latency": 0.2765369415283203,
+            "response": "TRUE"
+        },
+        {
+            "id": "unseen-003",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency": 0.2734713554382324,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-004",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency": 0.6189250946044922,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-005",
+            "expected": "UNVERIFIED",
+            "predicted": "FALSE",
+            "correct": false,
+            "latency": 0.30408620834350586,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-006",
+            "expected": "UNKNOWN",
+            "predicted": "FALSE",
+            "correct": false,
+            "latency": 0.2634730339050293,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-007",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency": 0.5033247470855713,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-008",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency": 0.3093879222869873,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-009",
+            "expected": "UNKNOWN",
+            "predicted": "FALSE",
+            "correct": false,
+            "latency": 0.26526665687561035,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-010",
+            "expected": "UNVERIFIED",
+            "predicted": "FALSE",
+            "correct": false,
+            "latency": 0.26709675788879395,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-011",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency": 0.45961928367614746,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-012",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency": 0.4330775737762451,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-013",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency": 0.434218168258667,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-014",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency": 0.45516276359558105,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-015",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency": 0.44837021827697754,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-016",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency": 0.4362006187438965,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-017",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency": 0.443281888961792,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-018",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency": 0.44226861000061035,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-019",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency": 0.42989325523376465,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-020",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency": 0.3860161304473877,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-021",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency": 0.39256882667541504,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-022",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency": 0.3842473030090332,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-023",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency": 0.4002683162689209,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-024",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency": 0.38406825065612793,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-025",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency": 0.38568997383117676,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-026",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency": 0.3980698585510254,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-027",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency": 0.4275979995727539,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-028",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency": 0.3939816951751709,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-029",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency": 0.39068126678466797,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-030",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency": 0.380659818649292,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-031",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency": 0.4011240005493164,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-032",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency": 0.40148019790649414,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-033",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency": 0.38504815101623535,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-034",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency": 0.40050292015075684,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-035",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency": 0.401348352432251,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-036",
+            "expected": "FALSE",
+            "predicted": "MISLEADING",
+            "correct": false,
+            "latency": 0.5428016185760498,
+            "response": "MISLEADING"
+        },
+        {
+            "id": "unseen-037",
+            "expected": "FALSE",
+            "predicted": "MISLEADING",
+            "correct": false,
+            "latency": 0.5789332389831543,
+            "response": "MISLEADING"
+        },
+        {
+            "id": "unseen-038",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency": 0.3757658004760742,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-039",
+            "expected": "FALSE",
+            "predicted": "MISLEADING",
+            "correct": false,
+            "latency": 0.545520544052124,
+            "response": "MISLEADING"
+        },
+        {
+            "id": "unseen-040",
+            "expected": "FALSE",
+            "predicted": "MISLEADING",
+            "correct": false,
+            "latency": 0.5477478504180908,
+            "response": "MISLEADING"
+        },
+        {
+            "id": "unseen-041",
+            "expected": "FALSE",
+            "predicted": "MISLEADING",
+            "correct": false,
+            "latency": 0.537482738494873,
+            "response": "MISLEADING"
+        },
+        {
+            "id": "unseen-042",
+            "expected": "FALSE",
+            "predicted": "MISLEADING",
+            "correct": false,
+            "latency": 0.5525081157684326,
+            "response": "MISLEADING"
+        },
+        {
+            "id": "unseen-043",
+            "expected": "TRUE",
+            "predicted": "TRUE",
+            "correct": true,
+            "latency": 0.422898530960083,
+            "response": "TRUE"
+        },
+        {
+            "id": "unseen-044",
+            "expected": "TRUE",
+            "predicted": "TRUE",
+            "correct": true,
+            "latency": 0.40941953659057617,
+            "response": "TRUE"
+        },
+        {
+            "id": "unseen-045",
+            "expected": "TRUE",
+            "predicted": "TRUE",
+            "correct": true,
+            "latency": 0.42330265045166016,
+            "response": "TRUE"
+        },
+        {
+            "id": "unseen-046",
+            "expected": "TRUE",
+            "predicted": "TRUE",
+            "correct": true,
+            "latency": 0.4138636589050293,
+            "response": "TRUE"
+        },
+        {
+            "id": "unseen-047",
+            "expected": "TRUE",
+            "predicted": "TRUE",
+            "correct": true,
+            "latency": 0.4037201404571533,
+            "response": "TRUE"
+        },
+        {
+            "id": "unseen-048",
+            "expected": "TRUE",
+            "predicted": "TRUE",
+            "correct": true,
+            "latency": 0.4238126277923584,
+            "response": "TRUE"
+        },
+        {
+            "id": "unseen-049",
+            "expected": "TRUE",
+            "predicted": "TRUE",
+            "correct": true,
+            "latency": 0.41597986221313477,
+            "response": "TRUE"
+        },
+        {
+            "id": "unseen-050",
+            "expected": "TRUE",
+            "predicted": "TRUE",
+            "correct": true,
+            "latency": 0.4161489009857178,
+            "response": "TRUE"
+        }
+    ]
+}

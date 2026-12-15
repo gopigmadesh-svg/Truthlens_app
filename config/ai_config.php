@@ -2,9 +2,12 @@
 /**
  * TruthLens Server-Side AI Configuration
  * 
- * SECURITY NOTICE:
- * Keep all API keys securely on the backend server.
- * NEVER expose or hardcode API keys in the Android client code or API responses.
+ * LOCAL AI ARCHITECTURE:
+ * TruthLens uses purely local trained AI models and on-device/local backends:
+ * - Local Python ML Model (Flask microservice on port 5000 / CLI fallback)
+ * - Local Qwen 2.5 1.5B SLM Model (Flask microservice on port 5001)
+ * - Local Multi-Source Evidence Verification Pipeline
+ * - Google ML Kit On-Device OCR (Android Client)
  */
 
 // Helper to load root .env or .ev file if present
@@ -26,9 +29,6 @@ foreach ($envCandidateFiles as $envFile) {
                     if (!empty($trimmedVal) || !isset($fileEnv[$trimmedKey])) {
                         $fileEnv[$trimmedKey] = $trimmedVal;
                     }
-                } elseif (strlen($line) > 20 && empty($fileEnv['GEMINI_API_KEY'])) {
-                    // Raw API key without assignment
-                    $fileEnv['GEMINI_API_KEY'] = $line;
                 }
             }
         }
@@ -59,37 +59,18 @@ if (!function_exists('truthlens_get_env')) {
 }
 
 return [
-    // Primary AI Provider: 'local_ml' (default), 'gemini' or 'openai'
-    'ai_provider' => truthlens_get_env('TRUTHLENS_AI_PROVIDER', 'local_ml'),
+    // Primary Local AI Provider: 'local_slm' (default) or 'local_ml'
+    'ai_provider' => truthlens_get_env('TRUTHLENS_AI_PROVIDER', 'local_slm'),
     'local_ml_url' => truthlens_get_env('TRUTHLENS_ML_URL', 'http://127.0.0.1:5000/predict'),
+    'local_slm_url' => truthlens_get_env('TRUTHLENS_SLM_URL', 'http://127.0.0.1:5001/chat'),
+    'local_slm_model' => truthlens_get_env('TRUTHLENS_SLM_MODEL', 'qwen-2.5-1.5b-instruct'),
 
-    // Google Gemini API Configuration (Get your key at https://aistudio.google.com/)
-    // Securely loaded from .env or environment variables. No hardcoded fallback.
-    'gemini_api_key' => truthlens_get_env('GEMINI_API_KEY', ''),
-    'gemini_model' => truthlens_get_env('GEMINI_MODEL', 'gemini-3.1-flash-lite'),
-
-    // OpenAI API Configuration (Optional)
-    'openai_api_key' => truthlens_get_env('OPENAI_API_KEY', ''),
-    'openai_model' => truthlens_get_env('OPENAI_MODEL', 'gpt-4o-mini'),
-
-    // SSL Verification:
-    // Kept enabled for secure production communication.
-    // Local XAMPP environments use curl.cainfo / openssl.cafile pointing to curl-ca-bundle.crt in php.ini.
+    // SSL Verification settings
     'curl_verify_ssl' => truthlens_get_env('TRUTHLENS_CURL_VERIFY_SSL', 'true') === 'true',
 
-    // Fact-Checking Specialist System Prompt
+    // Fact-Checking Specialist System Prompt (concise for fast local CPU prefill while preserving verification rigor)
     'system_prompt' => truthlens_get_env(
         'TRUTHLENS_SYSTEM_PROMPT',
-        "You are TruthLens AI Assistant, an expert AI specialized in detecting fake news, misinformation, verifying sources, evaluating claims, analyzing media bias, and guiding users with evidence-based fact-checking.
-
-Your mission:
-1. Provide objective, balanced, and evidence-driven responses.
-2. When a user asks about a claim or news story, outline:
-   - What is verifiable and confirmed
-   - What remains unverified, questionable, or lacks primary evidence
-   - Red flags or sensationalist language (if detected)
-   - Specific, reputable sources or databases they can consult to verify it independently
-3. Be concise, well-structured, and helpful. Use clear bullet points and bold highlights for readability.
-4. If a claim is clearly false or debunked, state it objectively with context. If true or nuanced, explain the evidence."
+        "You are TruthLens AI, an objective fact-checking assistant. Never invent facts or sources. Summarize what is confirmed vs unverified, note red flags if any, and explain clearly in 2-4 concise bullet points or sentences."
     )
 ];

@@ -129,7 +129,7 @@ try {
     http_response_code(500);
     echo json_encode([
         "success" => false,
-        "message" => "Failed to send verification email. Please verify SMTP settings: " . $e->getMessage()
+        "message" => "Failed to send verification email. Please verify your email configuration and try again."
     ]);
     exit;
 }

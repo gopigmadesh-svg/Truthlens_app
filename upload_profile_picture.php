@@ -20,26 +20,25 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 }
 
 require_once __DIR__ . "/config/db.php";
+require_once __DIR__ . "/config/auth_helper.php";
 
-$userId = isset($_POST["user_id"]) ? filter_var($_POST["user_id"], FILTER_VALIDATE_INT) : false;
-if ($userId === false || $userId <= 0) {
-    if (!empty($_POST["email"]) && is_string($_POST["email"])) {
-        $email = trim($_POST["email"]);
-        $emailStmt = $conn->prepare("SELECT id FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1");
-        if ($emailStmt) {
-            $emailStmt->bind_param("s", $email);
-            $emailStmt->execute();
-            $res = $emailStmt->get_result();
-            if ($row = $res->fetch_assoc()) {
-                $userId = (int)$row["id"];
-            }
-            $emailStmt->close();
+$requestedUserId = isset($_POST["user_id"]) ? filter_var($_POST["user_id"], FILTER_VALIDATE_INT) : 0;
+$requestedUserId = ($requestedUserId === false) ? 0 : $requestedUserId;
+$userId = requireAuthenticatedUser($requestedUserId, $_POST, "upload profile picture");
+
+if (!empty($_POST["email"]) && is_string($_POST["email"])) {
+    $email = trim($_POST["email"]);
+    $emailStmt = $conn->prepare("SELECT id FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1");
+    if ($emailStmt) {
+        $emailStmt->bind_param("s", $email);
+        $emailStmt->execute();
+        $res = $emailStmt->get_result();
+        $row = $res ? $res->fetch_assoc() : null;
+        $emailStmt->close();
+        if ($row && (int)$row["id"] !== $userId) {
+            uploadResponse(403, false, "Forbidden: Cannot upload profile picture for another user");
         }
     }
-}
-
-if ($userId === false || $userId <= 0) {
-    uploadResponse(400, false, "A valid user_id form field is required");
 }
 
 if (!isset($_FILES["profile_picture"])) {
@@ -133,9 +132,7 @@ $applicationPath = trim(str_replace("\\", "/", substr($backendRoot, strlen($docu
 $avatarRelUrl = "/" . ($applicationPath !== "" ? $applicationPath . "/" : "") .
     "uploads/profile_pictures/" . $filename;
 
-$protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? "https" : "http";
-$host = $_SERVER['HTTP_HOST'] ?? "127.0.0.1";
-$fullAvatarUrl = $protocol . "://" . $host . $avatarRelUrl;
+$fullAvatarUrl = truthlens_get_safe_origin() . $avatarRelUrl;
 
 $updateStmt = $conn->prepare(
     "UPDATE users SET avatar_url = ?, profile_picture = ? WHERE id = ?"

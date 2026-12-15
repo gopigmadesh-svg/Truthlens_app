@@ -176,7 +176,10 @@ $urlRes1 = postJson($urlApiUrl, ["url" => "https://www.cdc.gov/antibiotic-use/ab
 if ($urlRes1["http_code"] === 200 && ($urlRes1["json"]["success"] ?? false)) {
     $d = $urlRes1["json"]["data"];
     echo "    * Verdict: {$d["verdict"]} | Trust Score: {$d["trust_score"]}% | Insufficient: " . ($d["is_insufficient_evidence"] ? "true" : "false") . "\n";
-    echo "    >>> RESULT: " . ($d["verdict"] === "Verified / True" && $d["trust_score"] === 94 ? "PASS" : "FAIL") . "\n";
+    // Under evidence-weighted scoring (computeEvidenceTrustScore floor=72..97 for Verified / True), check documented range rather than a static magic score
+    $url1Pass = ($d["verdict"] === "Verified / True" && !$d["is_insufficient_evidence"] && is_int($d["trust_score"]) && $d["trust_score"] >= 72 && $d["trust_score"] <= 97);
+    echo "    >>> RESULT: " . ($url1Pass ? "PASS" : "FAIL") . "\n";
+    if (!$url1Pass) $allPassed = false;
 } else {
     echo "    FAILED: " . ($urlRes1["raw"]) . "\n";
     $allPassed = false;

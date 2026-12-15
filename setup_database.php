@@ -69,7 +69,7 @@ if (!$conn->query("
         `scan_type` VARCHAR(50) DEFAULT 'news',
         `trust_score` INT NOT NULL DEFAULT 50,
         `verdict` VARCHAR(50) NOT NULL DEFAULT 'QUESTIONABLE',
-        `reasoning` TEXT NULL,
+        `reasoning` MEDIUMTEXT NULL,
         `source_credibility` VARCHAR(50) NULL,
         `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         INDEX idx_scans_user (`user_id`),
@@ -110,10 +110,32 @@ if (!$conn->query("
     setupDatabaseFailure($conn);
 }
 
+if (!$conn->query("
+    CREATE TABLE IF NOT EXISTS `password_resets` (
+        `id` INT AUTO_INCREMENT PRIMARY KEY,
+        `email` VARCHAR(191) NOT NULL,
+        `otp_hash` VARCHAR(255) NOT NULL,
+        `reset_token` VARCHAR(64) NULL,
+        `attempts` INT NOT NULL DEFAULT 0,
+        `max_attempts` INT NOT NULL DEFAULT 5,
+        `is_verified` TINYINT(1) NOT NULL DEFAULT 0,
+        `is_used` TINYINT(1) NOT NULL DEFAULT 0,
+        `expires_at` DATETIME NOT NULL,
+        `verified_at` DATETIME NULL,
+        `used_at` DATETIME NULL,
+        `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_otp_email (`email`),
+        INDEX idx_otp_token (`reset_token`),
+        INDEX idx_otp_expires (`expires_at`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+")) {
+    setupDatabaseFailure($conn);
+}
+
 echo json_encode([
     "success" => true,
     "message" => "TruthLens database schema verified. Existing records were preserved.",
-    "tables" => ["users", "scans", "saved_articles", "user_settings"]
+    "tables" => ["users", "scans", "saved_articles", "user_settings", "password_resets"]
 ]);
 
 $conn->close();

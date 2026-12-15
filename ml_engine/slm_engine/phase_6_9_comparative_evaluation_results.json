@@ -1,0 +1,66 @@
+{
+    "phase": "6.9",
+    "evaluation_type": "comparative_evaluation",
+    "generated_at": "2026-11-27T10:21:18.815522",
+    "phase_6_6": {
+        "accuracy_percent": 80.0,
+        "correct": 40,
+        "wrong": 10,
+        "total_claims": 50,
+        "average_latency": 0.4305
+    },
+    "phase_6_7": {
+        "wrong_predictions": 10,
+        "confusion_patterns": [
+            {
+                "expected": "UNVERIFIED",
+                "predicted": "FALSE",
+                "count": 2
+            },
+            {
+                "expected": "UNKNOWN",
+                "predicted": "FALSE",
+                "count": 2
+            },
+            {
+                "expected": "FALSE",
+                "predicted": "MISLEADING",
+                "count": 6
+            }
+        ],
+        "expected_label_errors": {
+            "UNVERIFIED": 2,
+            "UNKNOWN": 2,
+            "FALSE": 6
+        },
+        "predicted_label_errors": {
+            "FALSE": 4,
+            "MISLEADING": 6
+        }
+    },
+    "phase_6_8": {
+        "accuracy_percent": 92.31,
+        "evaluated_claims": 39,
+        "correct": 36,
+        "wrong": 3,
+        "skipped": 11,
+        "average_latency_sec": 4.5311,
+        "confusion_matrix": {
+            "TRUE": {
+                "TRUE": 1
+            },
+            "FALSE": {
+                "FALSE": 35,
+                "MISLEADING": 1
+            },
+            "UNVERIFIED": {
+                "FALSE": 1
+            },
+            "MISLEADING": {
+                "UNVERIFIED": 1
+            }
+        }
+    },
+    "accuracy_change_percentage_points": 12.31,
+    "comparison_note": "Phase 6.6 and Phase 6.8 may use different evaluated claim sets. Accuracy change should not be treated as a controlled prompt improvement comparison unless the evaluation sets and label handling are matched."
+}

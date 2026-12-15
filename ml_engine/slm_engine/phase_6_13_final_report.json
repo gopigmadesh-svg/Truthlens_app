@@ -1,0 +1,45 @@
+{
+    "project": "TruthLens Misinformation Checker",
+    "phase": "6.13",
+    "report_title": "Final Evaluation Report and Results Consolidation",
+    "phase_6_6": {
+        "total_claims": 50,
+        "accuracy_percent": 80.0,
+        "fair_comparison_accuracy_percent": 81.58,
+        "fair_correct": 31,
+        "fair_wrong": 7,
+        "average_latency_sec": 0.4305,
+        "fair_average_latency_sec": 0.4506
+    },
+    "phase_6_8": {
+        "evaluated_claims": 39,
+        "skipped_claims": 11,
+        "accuracy_percent": 92.31,
+        "fair_comparison_accuracy_percent": 94.74,
+        "fair_correct": 36,
+        "fair_wrong": 2,
+        "average_latency_sec": 4.5311,
+        "fair_average_latency_sec": 4.6008
+    },
+    "fair_comparison": {
+        "common_claims": 38,
+        "phase_6_6_accuracy_percent": 81.58,
+        "phase_6_8_accuracy_percent": 94.74,
+        "phase_6_6_correct": 31,
+        "phase_6_8_correct": 36,
+        "phase_6_6_wrong": 7,
+        "phase_6_8_wrong": 2,
+        "accuracy_improvement_percentage_points": 13.16,
+        "phase_6_6_latency_sec": 0.4506,
+        "phase_6_8_latency_sec": 4.6008,
+        "latency_ratio": 10.21
+    },
+    "selected_model": "Phase 6.8",
+    "selection_reason": [
+        "Higher accuracy in the fair comparison",
+        "Fewer incorrect predictions in the common claims",
+        "Accuracy prioritized over inference speed"
+    ],
+    "final_conclusion": "Phase 6.8 achieved higher accuracy on the common evaluation claims, while Phase 6.6 provided faster inference. Phase 6.8 is selected when prediction accuracy is prioritized, and Phase 6.6 remains a faster alternative.",
+    "report_generated_at": "2026-11-27T11:59:36.807980"
+}

@@ -2,6 +2,7 @@
 header("Content-Type: application/json; charset=UTF-8");
 
 require_once __DIR__ . "/../config/db.php";
+require_once __DIR__ . "/../config/auth_helper.php";
 
 $method = $_SERVER["REQUEST_METHOD"];
 if ($method !== "POST" && $method !== "DELETE") {
@@ -12,11 +13,12 @@ if ($method !== "POST" && $method !== "DELETE") {
 
 $data = json_decode(file_get_contents("php://input"), true) ?? [];
 $articleId = (int)($data["article_id"] ?? ($_GET["article_id"] ?? 0));
-$userId = (int)($data["user_id"] ?? ($_GET["user_id"] ?? 0));
+$requestedUserId = (int)($data["user_id"] ?? ($_GET["user_id"] ?? 0));
+$userId = requireAuthenticatedUser($requestedUserId, is_array($data) ? $data : null, "remove saved articles");
 
-if ($articleId <= 0 || $userId <= 0) {
+if ($articleId <= 0) {
     http_response_code(400);
-    echo json_encode(["success" => false, "message" => "article_id and user_id are required"]);
+    echo json_encode(["success" => false, "message" => "article_id is required"]);
     exit;
 }
 

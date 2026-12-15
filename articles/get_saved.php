@@ -2,6 +2,7 @@
 header("Content-Type: application/json; charset=UTF-8");
 
 require_once __DIR__ . "/../config/db.php";
+require_once __DIR__ . "/../config/auth_helper.php";
 
 if ($_SERVER["REQUEST_METHOD"] !== "GET") {
     http_response_code(405);
@@ -9,13 +10,8 @@ if ($_SERVER["REQUEST_METHOD"] !== "GET") {
     exit;
 }
 
-$userId = isset($_GET["user_id"]) ? (int)$_GET["user_id"] : 0;
-
-if ($userId <= 0) {
-    http_response_code(400);
-    echo json_encode(["success" => false, "message" => "Valid user_id is required"]);
-    exit;
-}
+$requestedUserId = isset($_GET["user_id"]) ? (int)$_GET["user_id"] : 0;
+$userId = requireAuthenticatedUser($requestedUserId, null, "view saved articles");
 
 $tableCheck = $conn->query("SHOW TABLES LIKE 'saved_articles'");
 if (!$tableCheck || $tableCheck->num_rows === 0) {

@@ -1,0 +1,19 @@
+Options -Indexes
+
+# Block dotfiles and hidden directories (.env, .ev, .gitignore, .postman, .git)
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+# Block non-HTTP source, config, backup, SQL, script, and ML files
+<FilesMatch "(?i)\.(env|ev|example|sql|log|bat|ps1|py|pyc|md|sh|bak|yml|yaml|ini|toml|json|csv)$">
+    Require all denied
+</FilesMatch>
+
+# Block one-off admin/debug scripts and internal files from HTTP execution/download
+<FilesMatch "^(setup_database\.php|test_smtp\.php|truthlense apk)$">
+    Require all denied
+</FilesMatch>
+
+# Block hidden directories & internal subdirectories regardless of mount path
+RedirectMatch 403 /(?:\.[^/]+|config|ml_engine|scratch|libs|kaggle|postman)(?:/|$)

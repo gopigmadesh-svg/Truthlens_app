@@ -1,0 +1,114 @@
+{
+    "phase": "6.7",
+    "total_claims": 50,
+    "correct_predictions": 40,
+    "wrong_predictions": 10,
+    "wrong_claims": [
+        {
+            "id": "unseen-005",
+            "expected": "UNVERIFIED",
+            "predicted": "FALSE",
+            "correct": false,
+            "latency": 0.30408620834350586,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-006",
+            "expected": "UNKNOWN",
+            "predicted": "FALSE",
+            "correct": false,
+            "latency": 0.2634730339050293,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-009",
+            "expected": "UNKNOWN",
+            "predicted": "FALSE",
+            "correct": false,
+            "latency": 0.26526665687561035,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-010",
+            "expected": "UNVERIFIED",
+            "predicted": "FALSE",
+            "correct": false,
+            "latency": 0.26709675788879395,
+            "response": "FALSE"
+        },
+        {
+            "id": "unseen-036",
+            "expected": "FALSE",
+            "predicted": "MISLEADING",
+            "correct": false,
+            "latency": 0.5428016185760498,
+            "response": "MISLEADING"
+        },
+        {
+            "id": "unseen-037",
+            "expected": "FALSE",
+            "predicted": "MISLEADING",
+            "correct": false,
+            "latency": 0.5789332389831543,
+            "response": "MISLEADING"
+        },
+        {
+            "id": "unseen-039",
+            "expected": "FALSE",
+            "predicted": "MISLEADING",
+            "correct": false,
+            "latency": 0.545520544052124,
+            "response": "MISLEADING"
+        },
+        {
+            "id": "unseen-040",
+            "expected": "FALSE",
+            "predicted": "MISLEADING",
+            "correct": false,
+            "latency": 0.5477478504180908,
+            "response": "MISLEADING"
+        },
+        {
+            "id": "unseen-041",
+            "expected": "FALSE",
+            "predicted": "MISLEADING",
+            "correct": false,
+            "latency": 0.537482738494873,
+            "response": "MISLEADING"
+        },
+        {
+            "id": "unseen-042",
+            "expected": "FALSE",
+            "predicted": "MISLEADING",
+            "correct": false,
+            "latency": 0.5525081157684326,
+            "response": "MISLEADING"
+        }
+    ],
+    "confusion_patterns": [
+        {
+            "expected": "UNVERIFIED",
+            "predicted": "FALSE",
+            "count": 2
+        },
+        {
+            "expected": "UNKNOWN",
+            "predicted": "FALSE",
+            "count": 2
+        },
+        {
+            "expected": "FALSE",
+            "predicted": "MISLEADING",
+            "count": 6
+        }
+    ],
+    "expected_label_errors": {
+        "UNVERIFIED": 2,
+        "UNKNOWN": 2,
+        "FALSE": 6
+    },
+    "predicted_label_errors": {
+        "FALSE": 4,
+        "MISLEADING": 6
+    }
+}

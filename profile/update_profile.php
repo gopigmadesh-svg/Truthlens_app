@@ -9,6 +9,7 @@
 header("Content-Type: application/json; charset=UTF-8");
 
 require_once __DIR__ . "/../config/db.php";
+require_once __DIR__ . "/../config/auth_helper.php";
 
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     http_response_code(405);
@@ -26,17 +27,18 @@ if (is_array($jsonData)) {
     $data = $_POST;
 }
 
-$userId = isset($data["user_id"]) ? filter_var($data["user_id"], FILTER_VALIDATE_INT) : 0;
-$userId = $userId === false ? 0 : $userId;
+$requestedUserId = isset($data["user_id"]) ? filter_var($data["user_id"], FILTER_VALIDATE_INT) : 0;
+$requestedUserId = $requestedUserId === false ? 0 : $requestedUserId;
 $email = isset($data["email"]) && is_string($data["email"]) ? trim($data["email"]) : "";
 
-if (($userId <= 0 && $email === "") ||
-    (isset($data["email"]) && !is_string($data["email"])) ||
+if ((isset($data["email"]) && !is_string($data["email"])) ||
     ($email !== "" && !filter_var($email, FILTER_VALIDATE_EMAIL))) {
     http_response_code(400);
-    echo json_encode(["success" => false, "message" => "A valid user_id or email is required"]);
+    echo json_encode(["success" => false, "message" => "Invalid email parameter"]);
     exit;
 }
+
+$userId = requireAuthenticatedUser($requestedUserId, $data, "update profile");
 
 if (isset($data["name"]) &&
     (!is_string($data["name"]) || trim($data["name"]) === "" || strlen(trim($data["name"])) > 100)) {
@@ -162,6 +164,13 @@ if (!$findRes || $findRes->num_rows === 0) {
 $userRow = $findRes->fetch_assoc();
 $resolvedUserId = (int)$userRow["id"];
 $findStmt->close();
+
+if ($email !== "" && strcasecmp((string)($userRow["email"] ?? ""), $email) !== 0) {
+    $conn->close();
+    http_response_code(403);
+    echo json_encode(["success" => false, "message" => "Forbidden: Cannot update another user's profile"]);
+    exit;
+}
 
 // 3. Update `users` table if name, bio, or avatar provided
 $userUpdateFields = [];
@@ -348,12 +357,11 @@ if (!$fullUser) {
 
 $finalAvatarUrl = $fullUser["avatar_url"] ?? ($fullUser["profile_picture"] ?? "");
 if (!empty($finalAvatarUrl)) {
-    $protocol = (!empty($_SERVER["HTTPS"]) && $_SERVER["HTTPS"] !== "off") ? "https" : "http";
-    $host = $_SERVER["HTTP_HOST"] ?? "127.0.0.1";
+    $safeOrigin = truthlens_get_safe_origin();
     if (preg_match('/^https?:\/\/[^\/]+(\/.*)$/i', $finalAvatarUrl, $matches)) {
-        $finalAvatarUrl = $protocol . "://" . $host . $matches[1];
+        $finalAvatarUrl = $safeOrigin . $matches[1];
     } elseif (!preg_match('/^https?:\/\//i', $finalAvatarUrl)) {
-        $finalAvatarUrl = $protocol . "://" . $host . "/" . ltrim($finalAvatarUrl, "/");
+        $finalAvatarUrl = $safeOrigin . "/" . ltrim($finalAvatarUrl, "/");
     }
 }
 if (empty($finalAvatarUrl)) {

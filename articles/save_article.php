@@ -2,6 +2,7 @@
 header("Content-Type: application/json; charset=UTF-8");
 
 require_once __DIR__ . "/../config/db.php";
+require_once __DIR__ . "/../config/auth_helper.php";
 
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     http_response_code(405);
@@ -16,16 +17,17 @@ if (!is_array($data)) {
     exit;
 }
 
-$userId = (int)($data["user_id"] ?? 0);
+$requestedUserId = (int)($data["user_id"] ?? 0);
+$userId = requireAuthenticatedUser($requestedUserId, $data, "save articles");
 $title = trim($data["title"] ?? "");
 $summary = trim($data["summary"] ?? "");
 $source = trim($data["source"] ?? "");
 $url = trim($data["url"] ?? "");
 $trustScore = isset($data["trust_score"]) ? (int)$data["trust_score"] : 75;
 
-if ($userId <= 0 || empty($title)) {
+if (empty($title)) {
     http_response_code(400);
-    echo json_encode(["success" => false, "message" => "user_id and title are required"]);
+    echo json_encode(["success" => false, "message" => "title is required"]);
     exit;
 }
 

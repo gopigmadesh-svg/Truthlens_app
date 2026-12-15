@@ -4,6 +4,7 @@ ini_set("display_errors", "0");
 ini_set("log_errors", "1");
 
 require_once __DIR__ . "/../config/db.php";
+require_once __DIR__ . "/../config/auth_helper.php";
 
 if (php_sapi_name() === "cli" && empty($_SERVER["REQUEST_METHOD"])) {
     // Allows CLI tests to require and test helper functions directly
@@ -25,8 +26,12 @@ if (!is_array($data)) {
     exit;
 }
 
-$urlInput = trim($data["url"] ?? ($data["content"] ?? ($data["claim"] ?? ($data["text"] ?? ""))));
-$userId = isset($data["user_id"]) && (int)$data["user_id"] > 0 ? (int)$data["user_id"] : null;
+$rawUrlInput = trim((string)($data["url"] ?? ($data["content"] ?? ($data["claim"] ?? ($data["text"] ?? "")))));
+$urlInput = trim((string)preg_replace('/[\p{Cf}\p{Cc}]+/u', '', $rawUrlInput));
+$authenticatedUserId = getAuthenticatedUserId();
+$userId = ($authenticatedUserId && $authenticatedUserId > 0)
+    ? $authenticatedUserId
+    : (isset($data["user_id"]) && (int)$data["user_id"] > 0 ? (int)$data["user_id"] : null);
 $scanType = "url";
 
 if (empty($urlInput)) {
@@ -97,10 +102,15 @@ if (!$validationResult["is_valid"]) {
 
     $scanId = persistScanRecord($conn, $userId, "Invalid/Restricted URL - " . substr($urlInput, 0, 40), $urlInput, $scanType, $dbTrustScore, $errorVerdict, $sourceCredibility, [
         "summary" => $summary,
+        "original_explanation" => buildThreeLineOriginalExplanation($verdict, $supportingSources, $contradictingSources, $reasons, $sourceCredibility, $isInsufficientEvidence, $summary),
         "reasons" => $reasons,
         "evidence_supporting_score" => $evidenceSupportingScore,
         "is_insufficient_evidence" => true,
         "page_signals" => $pageSignals,
+        "risk_level" => $riskLevel,
+        "risk_explanation" => $riskExplanation,
+        "domain" => null,
+        "search_time" => $searchTime,
         "formatted_date" => $formattedDate
     ], $currentTimestamp);
 
@@ -122,6 +132,7 @@ if (!$validationResult["is_valid"]) {
             "risk_level" => $riskLevel,
             "risk_explanation" => $riskExplanation,
             "summary" => $summary,
+        "original_explanation" => buildThreeLineOriginalExplanation($verdict, $supportingSources, $contradictingSources, $reasons, $sourceCredibility, $isInsufficientEvidence, $summary),
             "reasons" => $reasons,
             "evidence_supporting_score" => $evidenceSupportingScore,
             "page_signals" => $pageSignals,
@@ -163,7 +174,7 @@ if (!$fetchResult["accessible"]) {
     
     $summary = "The target webpage is inaccessible ($statusReason). TruthLens could not retrieve content from '$normalizedUrl'.";
     $reasons = [
-        "Web server returned status '$statusReason' or failed to respond within the timeout threshold.",
+        "$statusReason; target failed to return an accessible HTML page within the timeout threshold.",
         "Unable to retrieve webpage HTML, article text, or published metadata.",
         "Factual claims on this page cannot be verified without accessible content."
     ];
@@ -180,11 +191,16 @@ if (!$fetchResult["accessible"]) {
 
     $scanId = persistScanRecord($conn, $userId, "Webpage Inaccessible: $inputDomain", $normalizedUrl, $scanType, $dbTrustScore, $errorVerdict, $sourceCredibility, [
         "summary" => $summary,
+        "original_explanation" => buildThreeLineOriginalExplanation($verdict, $supportingSources, $contradictingSources, $reasons, $sourceCredibility, $isInsufficientEvidence, $summary),
         "reasons" => $reasons,
         "evidence_supporting_score" => $evidenceSupportingScore,
         "is_insufficient_evidence" => true,
         "page_signals" => $pageSignals,
+        "risk_level" => $riskLevel,
+        "risk_explanation" => $riskExplanation,
+        "domain" => $inputDomain,
         "target_http_code" => $targetHttpCode,
+        "search_time" => $searchTime,
         "formatted_date" => $formattedDate
     ], $currentTimestamp);
 
@@ -206,6 +222,7 @@ if (!$fetchResult["accessible"]) {
             "risk_level" => $riskLevel,
             "risk_explanation" => $riskExplanation,
             "summary" => $summary,
+        "original_explanation" => buildThreeLineOriginalExplanation($verdict, $supportingSources, $contradictingSources, $reasons, $sourceCredibility, $isInsufficientEvidence, $summary),
             "reasons" => $reasons,
             "evidence_supporting_score" => $evidenceSupportingScore,
             "page_signals" => $pageSignals,
@@ -239,11 +256,11 @@ if ($parsedContent["word_count"] < 15 || mb_strlen($parsedContent["body_text"]) 
     $dbTrustScore = 0;
     $isInsufficient = true;
     
-    $summary = "The target webpage contains insufficient extractable text to evaluate factual claims (word count: {$parsedContent["word_count"]}). The page may rely on client-side JavaScript, require authentication, or be behind a paywall.";
+    $summary = "Article text extraction failed: no substantial article body or descriptive metadata could be extracted (word count: {$parsedContent["word_count"]}). The page may rely on client-side JavaScript, require authentication, or be behind a paywall.";
     $reasons = [
-        "Insufficient readable text content extracted from the webpage HTML.",
-        "Possible client-side single page application (SPA), paywall, or blank page.",
-        "No verifiable statements could be extracted for cross-examination."
+        "Could not extract readable article text from the page body, structured article data, or metadata.",
+        "The page may rely on client-side rendering, require authentication, or be behind a paywall.",
+        "URL analysis stopped before factual verification because no usable article claims were available."
     ];
     $evidenceSupportingScore = "Due to minimal or unextractable text on the webpage, reliable evidence is insufficient to calculate a trust score. Score is recorded as N/A.";
     $sourceCredibility = "Insufficient Webpage Content";
@@ -258,16 +275,22 @@ if ($parsedContent["word_count"] < 15 || mb_strlen($parsedContent["body_text"]) 
 
     $scanId = persistScanRecord($conn, $userId, "Webpage Content Insufficient: $effectiveDomain", $effectiveUrl, $scanType, $dbTrustScore, $errorVerdict, $sourceCredibility, [
         "summary" => $summary,
+        "original_explanation" => buildThreeLineOriginalExplanation($verdict, $supportingSources, $contradictingSources, $reasons, $sourceCredibility, $isInsufficientEvidence, $summary),
         "reasons" => $reasons,
         "evidence_supporting_score" => $evidenceSupportingScore,
         "is_insufficient_evidence" => true,
         "page_signals" => $pageSignals,
+        "risk_level" => $riskLevel,
+        "risk_explanation" => $riskExplanation,
+        "domain" => $effectiveDomain,
+        "effective_url" => $effectiveUrl,
+        "search_time" => $searchTime,
         "formatted_date" => $formattedDate
     ], $currentTimestamp);
 
     echo json_encode([
         "success" => true,
-        "message" => "URL analysis completed (Insufficient Content)",
+        "message" => "URL analysis could not extract article text",
         "data" => [
             "id" => $scanId,
             "user_id" => $userId,
@@ -283,6 +306,7 @@ if ($parsedContent["word_count"] < 15 || mb_strlen($parsedContent["body_text"]) 
             "risk_level" => $riskLevel,
             "risk_explanation" => $riskExplanation,
             "summary" => $summary,
+        "original_explanation" => buildThreeLineOriginalExplanation($verdict, $supportingSources, $contradictingSources, $reasons, $sourceCredibility, $isInsufficientEvidence, $summary),
             "reasons" => $reasons,
             "evidence_supporting_score" => $evidenceSupportingScore,
             "page_signals" => $pageSignals,
@@ -301,14 +325,10 @@ if ($parsedContent["word_count"] < 15 || mb_strlen($parsedContent["body_text"]) 
 }
 
 // =============================================================================
-// STEP 4: RETRIEVE EXTERNAL FACT-CHECKING EVIDENCE FOR WEBPAGE CLAIMS
-// =============================================================================
-$externalEvidence = retrieveExternalSourcesForWebpage($parsedContent, $effectiveDomain);
-
-// =============================================================================
-// STEP 5: TRUTHLENS ML & EVIDENCE-BASED URL ANALYSIS
+// STEP 4 & 5: RETRIEVE EVIDENCE & EXECUTE VERIFICATION
 // =============================================================================
 if ($aiProvider === "gemini" && !empty($geminiApiKey)) {
+    $externalEvidence = retrieveExternalSourcesForWebpage($parsedContent, $effectiveDomain, $verifySsl);
     $analysisResult = callGeminiUrlAnalysisFast(
         $geminiApiKey,
         $geminiModel,
@@ -330,12 +350,12 @@ if ($aiProvider === "gemini" && !empty($geminiApiKey)) {
         exit;
     }
 } else {
-    // Local ML Model Inference & Multi-Source Synthesis (No Gemini Required)
+    // Local ML Model Inference & Shared Multi-Source Evidence Synthesis
     $analysisResult = synthesizeTruthLensUrlAnalysis(
         $effectiveUrl,
         $effectiveDomain,
         $parsedContent,
-        $externalEvidence,
+        [],
         $fetchResult["is_https"]
     );
 }
@@ -350,14 +370,14 @@ $rawScore = isset($analysisResult["trust_score"]) && is_numeric($analysisResult[
 if (stripos($rawVerdict, "False") !== false || stripos($rawVerdict, "Hoax") !== false || stripos($rawVerdict, "Fake") !== false) {
     $verdict = "False";
     $sourceCredibility = "Fabricated / Debunked Content";
-    $trustScore = max(5, min(25, (int)($rawScore ?? 15)));
+    $trustScore = max(5, min(28, (int)($rawScore ?? 15)));
     $dbTrustScore = $trustScore;
     $riskLevel = "Critical Risk";
     $isInsufficientEvidence = false;
 } elseif (stripos($rawVerdict, "Misleading") !== false || stripos($rawVerdict, "Clickbait") !== false || stripos($rawVerdict, "Unsubstantiated") !== false) {
     $verdict = "Misleading";
     $sourceCredibility = "Sensationalist / Misleading Content";
-    $trustScore = max(30, min(60, (int)($rawScore ?? 45)));
+    $trustScore = max(28, min(62, (int)($rawScore ?? 45)));
     $dbTrustScore = $trustScore;
     $riskLevel = "Moderate Caution Risk";
     $isInsufficientEvidence = false;
@@ -372,7 +392,7 @@ if (stripos($rawVerdict, "False") !== false || stripos($rawVerdict, "Hoax") !== 
     // Verified / Authentic
     $verdict = "Verified / True";
     $sourceCredibility = "Authoritative / Corroborated Source";
-    $trustScore = max(75, min(98, (int)($rawScore ?? 90)));
+    $trustScore = max(72, min(98, (int)($rawScore ?? 90)));
     $dbTrustScore = $trustScore;
     $riskLevel = "Minimal Risk";
     $isInsufficientEvidence = false;
@@ -475,9 +495,18 @@ $scanId = persistScanRecord($conn, $userId, $title, $effectiveUrl, $scanType, $d
     "page_signals" => $pageSignals,
     "supporting_sources" => $supportingSources,
     "contradicting_sources" => $contradictingSources,
+    "supporting_evidence" => !empty($supportingSources) ? ($supportingSources[0]["details"] ?? "Corroborated by external sources.") : "No corroborating external source found.",
+    "contradicting_evidence" => !empty($contradictingSources) ? ($contradictingSources[0]["details"] ?? "Conflicting factual evidence found.") : null,
+    "metrics" => $metrics,
+    "risk_level" => $riskLevel,
+    "risk_explanation" => $riskExplanation,
+    "verification_limitations" => "URL credibility analysis inspects HTTP status, metadata/author transparency, page claims, and live external news/reference corroboration.",
+    "caveat" => "Always verify primary institutional sources before relying on single-article URL claims.",
     "is_insufficient_evidence" => $isInsufficientEvidence,
     "effective_url" => $effectiveUrl,
+    "domain" => $effectiveDomain,
     "target_http_code" => $targetHttpCode,
+    "search_time" => $searchTime,
     "formatted_date" => $formattedDate
 ], $currentTimestamp);
 
@@ -501,10 +530,11 @@ echo json_encode([
         "risk_level" => $riskLevel,
         "risk_explanation" => $riskExplanation,
         "summary" => $summary,
+        "original_explanation" => buildThreeLineOriginalExplanation($verdict, $supportingSources, $contradictingSources, $reasons, $sourceCredibility, $isInsufficientEvidence, $summary),
         "reasons" => $reasons,
         "evidence_supporting_score" => $evidenceSupportingScore,
         "page_signals" => $pageSignals,
-        "sub_claims" => [],
+        "sub_claims" => is_array($analysisResult["sub_claims"] ?? null) ? $analysisResult["sub_claims"] : [],
         "supporting_sources" => $supportingSources,
         "contradicting_sources" => $contradictingSources,
         "metrics" => $metrics,
@@ -645,31 +675,111 @@ function validateUrlSyntaxAndSsrf($rawUrl) {
 }
 
 function resolveRelativeRedirectUrl($baseUrl, $relativeUrl) {
-    if (parse_url($relativeUrl, PHP_URL_SCHEME) != '') return $relativeUrl;
+    $relativeUrl = trim((string)$relativeUrl);
+    if ($relativeUrl === '') return $baseUrl;
+    if (parse_url($relativeUrl, PHP_URL_SCHEME) != '') return preg_replace('/#.*$/', '', $relativeUrl);
     $base = parse_url($baseUrl);
     if (empty($base['host'])) return $relativeUrl;
-    
+
     $scheme = $base['scheme'] ?? 'http';
     $host = $base['host'];
     $port = isset($base['port']) ? ':' . $base['port'] : '';
-    
-    if ($relativeUrl[0] === '/') {
-        return "$scheme://$host$port$relativeUrl";
+
+    // Handle protocol-relative redirects ("//sub.example.com/path")
+    if (strpos($relativeUrl, '//') === 0) {
+        return preg_replace('/#.*$/', '', $scheme . ':' . $relativeUrl);
     }
-    
+    if ($relativeUrl[0] === '?') {
+        $basePath = $base['path'] ?? '/';
+        return preg_replace('/#.*$/', '', "$scheme://$host$port$basePath$relativeUrl");
+    }
+    if ($relativeUrl[0] === '/') {
+        return preg_replace('/#.*$/', '', "$scheme://$host$port$relativeUrl");
+    }
+
     $path = $base['path'] ?? '/';
     $dir = dirname($path);
     if ($dir === '\\' || $dir === '.') $dir = '/';
-    return "$scheme://$host$port" . rtrim($dir, '/') . '/' . $relativeUrl;
+    return preg_replace('/#.*$/', '', "$scheme://$host$port" . rtrim($dir, '/') . '/' . $relativeUrl);
 }
 
-function fetchWebpageSafelyWithRedirectValidation($initialUrl, $verifySsl = false, $maxRedirects = 5, $timeout = 10, $connectTimeout = 5) {
-    $currentUrl = $initialUrl;
+function truthlens_execute_single_http_fetch($url, $verifySsl, $timeoutSec, $connectTimeoutSec, $useHttp1Fallback = false) {
+    $ch = curl_init($url);
+    $headers = $useHttp1Fallback
+        ? [
+            "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language: en-US,en;q=0.8",
+            "Cache-Control: no-cache"
+        ]
+        : [
+            "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+            "Accept-Language: en-US,en;q=0.9"
+        ];
+    $userAgent = $useHttp1Fallback
+        ? "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:132.0) Gecko/20100101 Firefox/132.0"
+        : "TruthLens/2.0 (https://localhost; factcheck@truthlens.local)";
+
+    $curlOptions = [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_FOLLOWLOCATION => false, // Manually revalidate SSRF on each hop
+        CURLOPT_HEADER => true,
+        CURLOPT_TIMEOUT => max(2, (int)ceil($timeoutSec)),
+        CURLOPT_CONNECTTIMEOUT => max(2, (int)$connectTimeoutSec),
+        CURLOPT_USERAGENT => $userAgent,
+        CURLOPT_HTTPHEADER => $headers,
+        CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
+        CURLOPT_SSL_VERIFYPEER => $verifySsl,
+        CURLOPT_SSL_VERIFYHOST => $verifySsl ? 2 : 0,
+        CURLOPT_ENCODING => ""
+    ];
+    if ($useHttp1Fallback) {
+        $curlOptions[CURLOPT_HTTP_VERSION] = CURL_HTTP_VERSION_1_1;
+    } elseif (defined('CURL_HTTP_VERSION_2TLS')) {
+        $curlOptions[CURLOPT_HTTP_VERSION] = CURL_HTTP_VERSION_2TLS;
+    }
+
+    curl_setopt_array($ch, $curlOptions);
+    $rawResponse = curl_exec($ch);
+    $curlErr = curl_error($ch);
+    $curlErrNo = curl_errno($ch);
+    $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $headerSize = (int)curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+    $contentType = (string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
+    curl_close($ch);
+
+    return [
+        "raw" => $rawResponse,
+        "err" => $curlErr,
+        "errno" => $curlErrNo,
+        "http_code" => $httpCode,
+        "header_size" => $headerSize,
+        "content_type" => $contentType
+    ];
+}
+
+function fetchWebpageSafelyWithRedirectValidation($initialUrl, $verifySsl = false, $maxRedirects = 6, $timeout = 14, $connectTimeout = 5) {
+    $currentUrl = preg_replace('/#.*$/', '', trim((string)$initialUrl));
     $redirectHistory = [];
+    $seenHops = [];
     $totalTimeStart = microtime(true);
-    
+
     for ($hop = 0; $hop <= $maxRedirects; $hop++) {
-        // Step 1: Revalidate SSRF on EVERY redirect destination!
+        // Step 1: Revalidate SSRF on EVERY redirect destination and break redirect loops
+        if (isset($seenHops[$currentUrl])) {
+            return [
+                "accessible" => false,
+                "target_http_code" => 0,
+                "target_status_text" => "Redirect Loop",
+                "effective_url" => $currentUrl,
+                "is_https" => stripos($currentUrl, "https://") === 0,
+                "html" => "",
+                "error_type" => "REDIRECT_LOOP",
+                "error_message" => "Redirect loop detected while fetching webpage.",
+                "redirect_history" => $redirectHistory
+            ];
+        }
+        $seenHops[$currentUrl] = true;
+
         $ssrfCheck = validateUrlSyntaxAndSsrf($currentUrl);
         if (!$ssrfCheck["is_valid"]) {
             return [
@@ -684,10 +794,10 @@ function fetchWebpageSafelyWithRedirectValidation($initialUrl, $verifySsl = fals
                 "redirect_history" => $redirectHistory
             ];
         }
-        
+
         $elapsed = microtime(true) - $totalTimeStart;
-        $timeLeft = max(1.0, $timeout - $elapsed);
-        if ($timeLeft < 0.5) {
+        $timeLeft = $timeout - $elapsed;
+        if ($timeLeft < 1.0) {
             return [
                 "accessible" => false,
                 "target_http_code" => 0,
@@ -700,55 +810,35 @@ function fetchWebpageSafelyWithRedirectValidation($initialUrl, $verifySsl = fals
                 "redirect_history" => $redirectHistory
             ];
         }
-        
-        $ch = curl_init($currentUrl);
-        $headers = [
-            "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8",
-            "Accept-Language: en-US,en;q=0.9",
-            "Sec-Ch-Ua: \"Not(A:Brand\";v=\"99\", \"Google Chrome\";v=\"133\", \"Chromium\";v=\"133\"",
-            "Sec-Ch-Ua-Mobile: ?0",
-            "Sec-Ch-Ua-Platform: \"Windows\"",
-            "Sec-Fetch-Dest: document",
-            "Sec-Fetch-Mode: navigate",
-            "Sec-Fetch-Site: none",
-            "Sec-Fetch-User: ?1",
-            "Upgrade-Insecure-Requests: 1"
-        ];
-        
-        $curlOptions = [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_FOLLOWLOCATION => false, // Manually validate each redirect destination!
-            CURLOPT_HEADER => true,
-            CURLOPT_TIMEOUT => (int)ceil($timeLeft),
-            CURLOPT_CONNECTTIMEOUT => $connectTimeout,
-            CURLOPT_USERAGENT => "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36",
-            CURLOPT_HTTPHEADER => $headers,
-            CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
-            CURLOPT_SSL_VERIFYPEER => $verifySsl,
-            CURLOPT_SSL_VERIFYHOST => $verifySsl ? 2 : 0,
-            CURLOPT_ENCODING => ""
-        ];
-        if (defined('CURL_HTTP_VERSION_2TLS')) {
-            $curlOptions[CURLOPT_HTTP_VERSION] = CURL_HTTP_VERSION_2TLS;
-        } elseif (defined('CURL_HTTP_VERSION_2_0')) {
-            $curlOptions[CURLOPT_HTTP_VERSION] = CURL_HTTP_VERSION_2_0;
+
+        $res = truthlens_execute_single_http_fetch($currentUrl, $verifySsl, $timeLeft, $connectTimeout, false);
+        // Retry once with HTTP/1.1 browser headers if server closed HTTP/2 stream or returned 403/406/429
+        if ($res["errno"] !== 0 || in_array($res["http_code"], [403, 406, 429], true)) {
+            $retryTimeLeft = $timeout - (microtime(true) - $totalTimeStart);
+            if ($retryTimeLeft >= 2.0) {
+                $res2 = truthlens_execute_single_http_fetch($currentUrl, $verifySsl, $retryTimeLeft, $connectTimeout, true);
+                if ($res2["errno"] === 0 && ($res["errno"] !== 0 || ($res2["http_code"] >= 200 && $res2["http_code"] < 400))) {
+                    $res = $res2;
+                }
+            }
         }
 
-        curl_setopt_array($ch, $curlOptions);
-        
-        $rawResponse = curl_exec($ch);
-        $curlErr = curl_error($ch);
-        $curlErrNo = curl_errno($ch);
-        $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $headerSize = curl_getinfo($ch, CURLINFO_HEADER_SIZE);
-        $contentType = curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
-        curl_close($ch);
-        
-        if ($curlErrNo !== 0) {
-            $isSslErr = ($curlErrNo === CURLE_SSL_CONNECT_ERROR || $curlErrNo === CURLE_PEER_FAILED_VERIFICATION);
+        if ($res["errno"] !== 0) {
+            $curlErrNo = $res["errno"];
+            $curlErr = $res["err"];
+            $sslErrCodes = [
+                defined('CURLE_SSL_CONNECT_ERROR') ? CURLE_SSL_CONNECT_ERROR : 35,
+                defined('CURLE_PEER_FAILED_VERIFICATION') ? CURLE_PEER_FAILED_VERIFICATION : 60,
+                defined('CURLE_SSL_CACERT') ? CURLE_SSL_CACERT : 60,
+                defined('CURLE_SSL_PEER_CERTIFICATE') ? CURLE_SSL_PEER_CERTIFICATE : 60,
+                defined('CURLE_SSL_CERTPROBLEM') ? CURLE_SSL_CERTPROBLEM : 58,
+                defined('CURLE_SSL_CIPHER') ? CURLE_SSL_CIPHER : 59,
+                defined('CURLE_SSL_CACERT_BADFILE') ? CURLE_SSL_CACERT_BADFILE : 77,
+            ];
+            $isSslErr = in_array($curlErrNo, $sslErrCodes, true);
             return [
                 "accessible" => false,
-                "target_http_code" => $httpCode,
+                "target_http_code" => $res["http_code"],
                 "target_status_text" => $isSslErr ? "SSL Verification Failed" : "Connection Error ($curlErrNo)",
                 "effective_url" => $currentUrl,
                 "is_https" => stripos($currentUrl, "https://") === 0,
@@ -758,13 +848,14 @@ function fetchWebpageSafelyWithRedirectValidation($initialUrl, $verifySsl = fals
                 "redirect_history" => $redirectHistory
             ];
         }
-        
-        $headerText = substr($rawResponse, 0, $headerSize);
-        $bodyHtml = substr($rawResponse, $headerSize);
-        
-        // Check for 301, 302, 303, 307, 308 redirect
-        if (in_array($httpCode, [301, 302, 303, 307, 308]) && preg_match('/^Location:\s*(.*?)$/im', $headerText, $m)) {
-            $rawLocation = trim($m[1]);
+
+        $httpCode = $res["http_code"];
+        $headerText = substr((string)$res["raw"], 0, $res["header_size"]);
+        $bodyHtml = substr((string)$res["raw"], $res["header_size"]);
+
+        // Check for 301, 302, 303, 307, 308 redirect (match last Location header in block)
+        if (in_array($httpCode, [301, 302, 303, 307, 308], true) && preg_match_all('/^Location:\s*(.*?)$/im', $headerText, $m) && !empty($m[1])) {
+            $rawLocation = trim(end($m[1]));
             $nextUrl = resolveRelativeRedirectUrl($currentUrl, $rawLocation);
             $redirectHistory[] = [
                 "from" => $currentUrl,
@@ -774,11 +865,31 @@ function fetchWebpageSafelyWithRedirectValidation($initialUrl, $verifySsl = fals
             $currentUrl = $nextUrl;
             continue;
         }
-        
+
+        // Reject anti-bot / JavaScript challenge interstitials rather than mistaking them for article prose
+        $isBotChallenge = (bool)(
+            preg_match('/(?:just a moment\.\.\.|enable javascript and cookies to continue|attention required!\s*\|\s*cloudflare|cf-browser-verification|please enable js and disable any ad blocker)/i', $bodyHtml) &&
+            strlen(trim(strip_tags($bodyHtml))) < 1800
+        );
+        if ($isBotChallenge && $httpCode === 200) {
+            return [
+                "accessible" => false,
+                "target_http_code" => 403,
+                "target_status_text" => "HTTP 403 Anti-Bot Challenge",
+                "effective_url" => $currentUrl,
+                "is_https" => stripos($currentUrl, "https://") === 0,
+                "html" => "",
+                "content_type" => $res["content_type"],
+                "error_type" => "BOT_CHALLENGE",
+                "error_message" => "Target site presented an automated JavaScript/anti-bot challenge page.",
+                "redirect_history" => $redirectHistory
+            ];
+        }
+
         // Terminal response reached
         $accessible = ($httpCode >= 200 && $httpCode < 400 && !empty($bodyHtml));
-        $statusText = "HTTP $httpCode" . ($httpCode === 200 ? " OK" : ($httpCode === 404 ? " Not Found" : ($httpCode === 403 ? " Forbidden" : "")));
-        
+        $statusText = "HTTP $httpCode" . ($httpCode === 200 ? " OK" : ($httpCode === 404 ? " Not Found" : ($httpCode === 403 ? " Forbidden" : ($httpCode === 401 ? " Unauthorized" : ""))));
+
         return [
             "accessible" => $accessible,
             "target_http_code" => $httpCode,
@@ -786,13 +897,13 @@ function fetchWebpageSafelyWithRedirectValidation($initialUrl, $verifySsl = fals
             "effective_url" => $currentUrl,
             "is_https" => stripos($currentUrl, "https://") === 0,
             "html" => $bodyHtml,
-            "content_type" => $contentType,
+            "content_type" => $res["content_type"],
             "error_type" => $accessible ? null : "HTTP_$httpCode",
-            "error_message" => $accessible ? "" : "Web server returned status HTTP $httpCode",
+            "error_message" => $accessible ? "" : ($httpCode === 403 || $httpCode === 401 ? "Target website blocked automated access (HTTP $httpCode)" : "Web server returned status HTTP $httpCode"),
             "redirect_history" => $redirectHistory
         ];
     }
-    
+
     return [
         "accessible" => false,
         "target_http_code" => 0,
@@ -806,6 +917,28 @@ function fetchWebpageSafelyWithRedirectValidation($initialUrl, $verifySsl = fals
     ];
 }
 
+function cleanWebpageHeadline($rawTitle) {
+    $t = trim(preg_replace('/\s+/u', ' ', (string)$rawTitle));
+    // Strip stacked site/section suffixes (e.g. "Headline | Section | CDC" or "Article - Wikipedia")
+    $parts = preg_split('/\s+(?:\||—|–)\s+|\s+\-\s+/u', $t);
+    if (is_array($parts) && count($parts) > 1) {
+        $candidate = trim((string)$parts[0]);
+        if (mb_strlen($candidate) >= 4) {
+            return $candidate;
+        }
+    }
+    return $t;
+}
+
+function splitWebpageSentences($text) {
+    $initialPlaceholder = "\x1F";
+    $text = preg_replace('/\b([A-Z])\.\s+(?=[A-Z][a-z])/', '$1' . $initialPlaceholder . ' ', (string)$text);
+    $sentences = preg_split('/(?<=[.?!])\s+/u', trim($text));
+    return array_map(function($sentence) use ($initialPlaceholder) {
+        return str_replace($initialPlaceholder, '.', $sentence);
+    }, $sentences);
+}
+
 function extractWebpageData($html, $url) {
     $data = [
         "title" => "",
@@ -814,111 +947,297 @@ function extractWebpageData($html, $url) {
         "site_name" => "",
         "body_text" => "",
         "word_count" => 0,
-        "extracted_headings" => []
+        "extracted_headings" => [],
+        "lead_claims" => []
     ];
-    
+
     if (empty($html)) return $data;
-    
-    // Extract Title
-    if (preg_match('/<title[^>]*>(.*?)<\/title>/is', $html, $m)) {
-        $data["title"] = trim(html_entity_decode(strip_tags($m[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+
+    // Parse HTML safely via DOMDocument to avoid regex backtracking limits on >1MB pages
+    $prevUseErrors = libxml_use_internal_errors(true);
+    $dom = new DOMDocument();
+    $utf8Html = '<?xml encoding="utf-8" ?>' . $html;
+    @$dom->loadHTML($utf8Html, LIBXML_NOWARNING | LIBXML_NOERROR | LIBXML_COMPACT);
+    libxml_clear_errors();
+    libxml_use_internal_errors($prevUseErrors);
+
+    $xpath = new DOMXPath($dom);
+
+    // 1. Metadata extraction (order-independent attributes via XPath)
+    $titleNodes = $xpath->query('//title');
+    if ($titleNodes && $titleNodes->length > 0) {
+        $data["title"] = trim(preg_replace('/\s+/u', ' ', $titleNodes->item(0)->textContent));
     }
-    
-    // Extract Meta Description
-    if (preg_match('/<meta[^>]+(?:name|property)=["\'](?:description|og:description)["\'][^>]+content=["\']([^"\']*)["\']/is', $html, $m)) {
-        $data["description"] = trim(html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+    $ogTitleNodes = $xpath->query('//meta[@property="og:title" or @name="twitter:title"]/@content');
+    if ($ogTitleNodes && $ogTitleNodes->length > 0 && empty($data["title"])) {
+        $data["title"] = trim(preg_replace('/\s+/u', ' ', $ogTitleNodes->item(0)->textContent));
     }
-    
-    // Extract Meta Author
-    if (preg_match('/<meta[^>]+(?:name|property)=["\'](?:author|article:author)["\'][^>]+content=["\']([^"\']*)["\']/is', $html, $m)) {
-        $data["author"] = trim(html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-    }
-    
-    // Extract Site Name
-    if (preg_match('/<meta[^>]+property=["\']og:site_name["\'][^>]+content=["\']([^"\']*)["\']/is', $html, $m)) {
-        $data["site_name"] = trim(html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-    }
-    
-    // Clean HTML to extract readable text
-    $cleaned = preg_replace('/<(script|style|svg|nav|footer|header|aside|iframe|noscript)[^>]*>.*?<\/\1>/is', ' ', $html);
-    
-    // Extract Headings
-    if (preg_match_all('/<h[1-3][^>]*>(.*?)<\/h[1-3]>/is', $cleaned, $hm)) {
-        foreach ($hm[1] as $h) {
-            $hClean = trim(html_entity_decode(strip_tags($h), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-            if (!empty($hClean) && mb_strlen($hClean) > 5) {
-                $data["extracted_headings"][] = $hClean;
+
+    $descNodes = $xpath->query('//meta[@name="description" or @property="og:description" or @name="twitter:description"]/@content');
+    if ($descNodes && $descNodes->length > 0) {
+        foreach ($descNodes as $dn) {
+            $val = trim(preg_replace('/\s+/u', ' ', $dn->textContent));
+            if (mb_strlen($val) > mb_strlen($data["description"])) {
+                $data["description"] = $val;
             }
         }
     }
-    
-    // Extract Text Content
-    $text = strip_tags($cleaned);
-    $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-    $text = preg_replace('/[ \t\r\n]+/', ' ', $text);
-    $text = trim($text);
-    
-    $data["body_text"] = mb_substr($text, 0, 5000); // Efficient cap for token throughput
-    $data["word_count"] = count(preg_split('/\s+/', $text, -1, PREG_SPLIT_NO_EMPTY));
-    
+
+    $authorNodes = $xpath->query('//meta[@name="author" or @property="article:author"]/@content');
+    if ($authorNodes && $authorNodes->length > 0) {
+        $data["author"] = trim(preg_replace('/\s+/u', ' ', $authorNodes->item(0)->textContent));
+    }
+
+    $siteNodes = $xpath->query('//meta[@property="og:site_name"]/@content');
+    if ($siteNodes && $siteNodes->length > 0) {
+        $data["site_name"] = trim(preg_replace('/\s+/u', ' ', $siteNodes->item(0)->textContent));
+    }
+
+    // Check JSON-LD schema metadata before stripping <script> nodes
+    $ldTexts = [];
+    $ldNodes = $xpath->query('//script[@type="application/ld+json"]');
+    if ($ldNodes) {
+        foreach ($ldNodes as $ldNode) {
+            $ldJson = json_decode(trim($ldNode->textContent), true);
+            if (!is_array($ldJson)) continue;
+            $items = isset($ldJson['@graph']) && is_array($ldJson['@graph']) ? $ldJson['@graph'] : [$ldJson];
+            foreach ($items as $it) {
+                if (!is_array($it)) continue;
+                if (empty($data["description"]) && !empty($it["description"]) && is_string($it["description"])) {
+                    $data["description"] = trim(preg_replace('/\s+/u', ' ', $it["description"]));
+                }
+                if (!empty($it["articleBody"]) && is_string($it["articleBody"])) {
+                    $ldTexts[] = trim(preg_replace('/\s+/u', ' ', $it["articleBody"]));
+                }
+            }
+        }
+    }
+
+    // 2. Remove scripts, styles, SVG, navigation, footer, breadcrumbs, figures/captions, footnote markers, and UI chrome
+    $removeNodes = $xpath->query(
+        '//script | //style | //noscript | //svg | //iframe | //nav | //footer | //aside | //form | //button | //figure | //figcaption | //sup | ' .
+        '//*[@role="navigation" or @role="banner" or @role="contentinfo" or @role="search" or @role="note"] | ' .
+        '//*[contains(@class,"navbox") or contains(@class,"breadcrumb") or contains(@class,"mw-editsection") or contains(@class,"cookie") or contains(@class,"skip-link") or contains(@class,"thumbcaption") or contains(@class,"caption")]'
+    );
+    if ($removeNodes) {
+        $toDetach = [];
+        foreach ($removeNodes as $rn) {
+            $toDetach[] = $rn;
+        }
+        foreach ($toDetach as $rn) {
+            if ($rn->parentNode) {
+                $rn->parentNode->removeChild($rn);
+            }
+        }
+    }
+
+    // 3. Locate primary article container (<article>, <main>, Wikipedia #mw-content-text, or <body>)
+    $scopeNode = null;
+    foreach ([
+        '//*[@id="mw-content-text"]',
+        '//article',
+        '//main',
+        '//*[@role="main"]',
+        '//body'
+    ] as $containerQuery) {
+        $candidates = $xpath->query($containerQuery);
+        if ($candidates && $candidates->length > 0) {
+            $cand = $candidates->item(0);
+            if (str_word_count(trim($cand->textContent)) >= 15 || $containerQuery === '//body') {
+                $scopeNode = $cand;
+                break;
+            }
+        }
+    }
+
+    if ($scopeNode) {
+        // Headings inside content container
+        $hNodes = $xpath->query('.//h1 | .//h2 | .//h3', $scopeNode);
+        if ($hNodes) {
+            foreach ($hNodes as $hn) {
+                $hClean = trim(preg_replace('/\s+/u', ' ', $hn->textContent));
+                if (mb_strlen($hClean) > 4 && !preg_match('/^(?:contents|navigation|suggested searches|table of contents|references|external links|see also|menu)$/i', $hClean)) {
+                    $data["extracted_headings"][] = $hClean;
+                }
+                if (count($data["extracted_headings"]) >= 8) break;
+            }
+        }
+
+        // Substantive <p> paragraphs excluding photo credits, navigation prompts, and citations
+        $pNodes = $xpath->query('.//p', $scopeNode);
+        $cleanParagraphs = [];
+        if ($pNodes) {
+            foreach ($pNodes as $pn) {
+                // Clean superscript footnote refs cleanly when reading paragraph text
+                $pRaw = preg_replace('/\[\d+\]|\[edit\]|\[citation needed\]/i', '', $pn->textContent);
+                $pClean = trim(preg_replace('/\s+/u', ' ', $pRaw));
+                if (mb_strlen($pClean) < 40) continue;
+                if (preg_match('/^(?:jump to content|skip to|from wikipedia|redirects here|for other uses|an official website|cookie|subscribe|sign in|who\/|reuters\/|ap photo|getty images)/i', $pClean)) {
+                    continue;
+                }
+                if (str_word_count($pClean) >= 7) {
+                    $cleanParagraphs[] = $pClean;
+                }
+            }
+        }
+
+        // Extract complete declarative lead sentences as clean verifiable claims
+        $candidateSources = [];
+        if (!empty($cleanParagraphs)) {
+            $candidateSources = array_merge($cleanParagraphs, $ldTexts);
+        } elseif (!empty($ldTexts)) {
+            $candidateSources = $ldTexts;
+        }
+        if (!empty($data["description"]) && str_word_count($data["description"]) >= 6 && !in_array($data["description"], $candidateSources, true)) {
+            $candidateSources[] = $data["description"];
+        }
+
+        foreach ($candidateSources as $srcBlock) {
+            $sents = splitWebpageSentences($srcBlock);
+            foreach ($sents as $s) {
+                // Remove parenthetical biographical date spans, footnote brackets, "also known as", or acronym tags that hinder cross-source matching
+                $sClean = preg_replace('/\s*\((?:[^)]{0,55}(?:\d{4}|born|died|also known|ISS|LEO|AMR)[^)]{0,55}|[A-Z]{2,6})\)/iu', '', trim($s));
+                $sClean = trim(preg_replace('/\s+/u', ' ', str_replace([' ,', ' .'], [',', '.'], $sClean)));
+                $wc = count(preg_split('/\s+/u', $sClean, -1, PREG_SPLIT_NO_EMPTY));
+                if ($wc >= 6 && $wc <= 45 && !preg_match('/^(?:for other uses|see also|read more|click here|learn more|related:|view all|copyright|all rights reserved|this article is about|a clickable map)/i', $sClean)) {
+                    $data["lead_claims"][] = $sClean;
+                    if (count($data["lead_claims"]) >= 3) break 2;
+                }
+            }
+        }
+
+        $bodyClean = !empty($cleanParagraphs)
+            ? implode(" ", $cleanParagraphs)
+            : trim(preg_replace('/\s+/u', ' ', $scopeNode->textContent));
+        $data["body_text"] = mb_substr($bodyClean, 0, 5000);
+    }
+
+    if (mb_strlen($data["body_text"]) < 300) {
+        $fallbackBody = trim(implode(" ", $ldTexts));
+        if (mb_strlen($data["description"]) > mb_strlen($fallbackBody)) {
+            $fallbackBody = $data["description"];
+        }
+        if (mb_strlen($fallbackBody) > mb_strlen($data["body_text"])) {
+            $data["body_text"] = mb_substr($fallbackBody, 0, 5000);
+        }
+    }
+    $data["word_count"] = count(preg_split('/\s+/u', trim($data["body_text"]), -1, PREG_SPLIT_NO_EMPTY));
+
+    if (empty($data["lead_claims"]) && !empty($data["body_text"])) {
+        $fallbackSentences = splitWebpageSentences($data["body_text"]);
+        foreach ($fallbackSentences as $sentence) {
+            $sentence = trim(preg_replace('/\s+/u', ' ', $sentence));
+            $sentenceWordCount = count(preg_split('/\s+/u', $sentence, -1, PREG_SPLIT_NO_EMPTY));
+            if ($sentenceWordCount >= 6 && $sentenceWordCount <= 45) {
+                $data["lead_claims"][] = $sentence;
+                if (count($data["lead_claims"]) >= 3) break;
+            }
+        }
+    }
+
     return $data;
 }
 
-function retrieveExternalSourcesForWebpage($parsedContent, $domain) {
+function retrieveExternalSourcesForWebpage($parsedContent, $domain, $verifySsl = true) {
+    $domainLower = strtolower(preg_replace('/^www\./i', '', trim((string)$domain)));
+    if (in_array($domainLower, ["example.com", "example.org", "example.net"], true)) {
+        return [];
+    }
+
     $sources = [];
-    $query = !empty($parsedContent["title"]) ? $parsedContent["title"] : "";
+    $query = !empty($parsedContent["lead_claims"][0])
+        ? $parsedContent["lead_claims"][0]
+        : (!empty($parsedContent["title"]) ? cleanWebpageHeadline($parsedContent["title"]) : "");
     if (empty($query) && !empty($parsedContent["extracted_headings"])) {
         $query = $parsedContent["extracted_headings"][0];
     }
-    
+
     if (empty($query)) return [];
-    
-    // Strip common suffixes
-    $cleanQuery = preg_replace('/[\-–|]\s*[A-Za-z0-9\s]+$/', '', $query);
+
+    $cleanQuery = cleanWebpageHeadline($query);
     $cleanQuery = trim(preg_replace('/[^\p{L}\p{N}\s]/u', ' ', $cleanQuery));
-    $words = array_slice(array_filter(explode(' ', $cleanQuery), function($w) { return strlen($w) > 2; }), 0, 5);
+    $genericPageWords = ["example", "domain", "home", "welcome", "index", "page", "website", "login", "signin", "signup", "untitled", "document", "the", "and", "is", "are", "was", "were", "to", "of", "in", "on", "for", "with", "that", "this"];
+    $words = array_values(array_slice(array_filter(explode(' ', $cleanQuery), function($w) use ($genericPageWords) {
+        return strlen($w) >= 2 && !in_array(strtolower($w), $genericPageWords, true);
+    }), 0, 5));
+    if (count($words) < 2) {
+        return [];
+    }
     $searchTerm = implode(' ', $words);
     
     if (empty($searchTerm)) return [];
-    
+
     $rssUrl = "https://news.google.com/rss/search?q=" . urlencode($searchTerm) . "&hl=en-US&gl=US&ceid=US:en";
-    $ch = curl_init($rssUrl);
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT => 3, // Fast timeout for responsiveness
-        CURLOPT_USERAGENT => "Mozilla/5.0 TruthLens/2.0",
-        CURLOPT_SSL_VERIFYPEER => false
+    $wikiSearchUrl = "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=" . urlencode($searchTerm) . "&format=json&utf8=1";
+    $batch = truthlens_curl_multi_get([
+        "rss" => ["url" => $rssUrl, "timeout" => 7],
+        "wiki" => ["url" => $wikiSearchUrl, "timeout" => 7, "ua" => "TruthLens/2.0"]
     ]);
-    $xml = curl_exec($ch);
-    curl_close($ch);
-    
-    if (!$xml) return [];
-    
-    $dom = @simplexml_load_string($xml);
-    if (!$dom || !isset($dom->channel->item)) return [];
-    
-    $count = 0;
-    foreach ($dom->channel->item as $item) {
-        if ($count >= 3) break;
-        $title = (string)$item->title;
-        $link = (string)$item->link;
-        $pubDate = (string)$item->pubDate;
-        $sourceName = isset($item->source) ? (string)$item->source : parse_url($link, PHP_URL_HOST);
-        $srcDomain = parse_url($link, PHP_URL_HOST) ?: "";
-        $srcDomain = preg_replace('/^www\./i', '', $srcDomain);
-        
-        if (stripos($srcDomain, $domain) !== false || stripos($srcDomain, "truthlens") !== false) continue;
-        
-        $sources[] = [
-            "name" => $sourceName,
-            "domain" => $srcDomain,
-            "url" => $link,
-            "title" => $title,
-            "published_date" => date("d M Y", strtotime($pubDate) ?: time())
-        ];
-        $count++;
+    if (empty($batch["wiki"])) {
+        $retryWiki = truthlens_curl_multi_get(["wiki" => ["url" => $wikiSearchUrl, "timeout" => 8, "ua" => "TruthLens/2.0"]]);
+        if (!empty($retryWiki["wiki"])) $batch["wiki"] = $retryWiki["wiki"];
     }
-    
+
+    $xml = $batch["rss"] ?? false;
+    if ($xml) {
+        $dom = @simplexml_load_string($xml);
+        if ($dom && isset($dom->channel->item)) {
+            $count = 0;
+            foreach ($dom->channel->item as $item) {
+                if ($count >= 4) break;
+                $rawItemTitle = html_entity_decode(trim((string)$item->title), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                $link = trim((string)$item->link);
+                $pubDate = trim((string)$item->pubDate);
+                $sourceName = isset($item->source) ? html_entity_decode(trim((string)$item->source), ENT_QUOTES | ENT_HTML5, 'UTF-8') : "";
+                $sourceUrlHint = isset($item->source['url']) ? trim((string)$item->source['url']) : "";
+                $srcDomain = extractDomain($link, $sourceName, $sourceUrlHint);
+                $descRaw = html_entity_decode(strip_tags((string)$item->description), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                $desc = trim(preg_replace('/\s+/', ' ', str_replace("\xC2\xA0", ' ', $descRaw)));
+
+                if (stripos($srcDomain, $domainLower) !== false || stripos($srcDomain, "truthlens") !== false) continue;
+
+                $sources[] = [
+                    "name" => !empty($sourceName) ? $sourceName : $srcDomain,
+                    "domain" => $srcDomain,
+                    "url" => $link,
+                    "title" => $rawItemTitle,
+                    "snippet" => !empty($desc) ? $desc : $rawItemTitle,
+                    "published_date" => date("d M Y", strtotime($pubDate) ?: time())
+                ];
+                $count++;
+            }
+        }
+    }
+
+    // Also include authoritative Wikipedia encyclopedia reference for general factual/scientific claim cross-checking
+    $wikiRaw = $batch["wiki"] ?? false;
+    if ($wikiRaw && stripos($domainLower, "wikipedia.org") === false) {
+        $wikiData = json_decode($wikiRaw, true);
+        $topHit = $wikiData["query"]["search"][0] ?? null;
+        if ($topHit && !empty($topHit["title"])) {
+            $topTitle = $topHit["title"];
+            $sumRes = truthlens_curl_multi_get([
+                "sum" => [
+                    "url" => "https://en.wikipedia.org/api/rest_v1/page/summary/" . urlencode(str_replace(' ', '_', $topTitle)),
+                    "timeout" => 7,
+                    "ua" => "TruthLens/2.0"
+                ]
+            ]);
+            $sumJson = !empty($sumRes["sum"]) ? json_decode($sumRes["sum"], true) : null;
+            $extract = trim((string)($sumJson["extract"] ?? strip_tags($topHit["snippet"] ?? "")));
+            if (!empty($extract)) {
+                $sources[] = [
+                    "name" => "Wikipedia Encyclopedia (" . $topTitle . ")",
+                    "domain" => "en.wikipedia.org",
+                    "url" => $sumJson["content_urls"]["desktop"]["page"] ?? ("https://en.wikipedia.org/wiki/" . urlencode(str_replace(' ', '_', $topTitle))),
+                    "title" => $topTitle,
+                    "snippet" => mb_substr($extract, 0, 320),
+                    "published_date" => "Public Reference Archive"
+                ];
+            }
+        }
+    }
+
     return $sources;
 }
 
@@ -961,51 +1280,73 @@ function synthesizeTruthLensUrlAnalysis($effectiveUrl, $domain, $parsedContent, 
         strpos($domainLower, "worldnewsdailyreport.com") !== false
     );
 
-    // 3. Process External Corroborating Evidence
+    // 3. Evaluate Webpage Claims Using Shared TruthLens Claim & Evidence Verification Engine
+    $normalizedHost = strtolower(preg_replace('/^www\./i', '', trim((string)$domain)));
     $supportingSources = [];
     $contradictingSources = [];
+    $evaluatedSubClaims = [];
     $reasons = [];
 
-    foreach ($externalEvidence as $ev) {
-        $evTitle = $ev["title"] ?? "";
-        $evUrl = $ev["url"] ?? "";
-        $evDomain = $ev["domain"] ?? "";
-        $evName = $ev["name"] ?? $evDomain;
-        $evDate = $ev["published_date"] ?? date("d M Y");
-        
-        $evLower = strtolower($evTitle);
-        $isDebunk = (
-            strpos($evLower, "fact check") !== false ||
-            strpos($evLower, "false") !== false ||
-            strpos($evLower, "debunk") !== false ||
-            strpos($evLower, "hoax") !== false ||
-            strpos($evLower, "myth") !== false
-        );
+    $titleClean = cleanWebpageHeadline($title);
+    $titleWordCount = count(preg_split('/\s+/u', $titleClean, -1, PREG_SPLIT_NO_EMPTY));
+    $leadClaims = is_array($parsedContent["lead_claims"] ?? null) ? $parsedContent["lead_claims"] : [];
 
-        if ($isDebunk) {
-            $contradictingSources[] = [
-                "name" => $evName,
-                "domain" => $evDomain,
-                "url" => $evUrl,
-                "match_percentage" => 92,
-                "details" => $evTitle,
-                "published_date" => $evDate,
-                "stance" => "contradicts"
-            ];
-        } else {
-            $supportingSources[] = [
-                "name" => $evName,
-                "domain" => $evDomain,
-                "url" => $evUrl,
-                "match_percentage" => 88,
-                "details" => $evTitle,
-                "published_date" => $evDate,
-                "stance" => "supports"
-            ];
+    // Prefer clean complete factual lead sentence(s) from the article body/meta description whenever title is a topic label
+    // or section headline; keep headline intact when it is already a full declarative proposition.
+    $titleHasVerb = (bool)preg_match('/\b(?:is|was|are|were|has|have|had|can|could|will|would|may|might|does|do|did|orbits|travels|converts|won|landed|performed|invented|developed|regulates|establishes|prevents|causes|reduces|increases|discovered|deciphers|confirms|confirmed|announces|announced|reveals|revealed|shows|showed|finds|found|reports|reported)\b/i', $titleClean);
+    if ($titleWordCount >= 6 && ($titleHasVerb || str_contains($titleClean, ':')) && !str_ends_with(trim($titleClean), '?')) {
+        $claimBasisText = $titleClean;
+    } elseif (!empty($leadClaims)) {
+        // Choose the most informative declarative lead sentence aligned with the page title/topic
+        $chosenLead = $leadClaims[0];
+        $titleNormToks = extractClaimKeywords($titleClean);
+        foreach ($leadClaims as $lc) {
+            if (str_ends_with(trim($lc), '?')) continue;
+            foreach ($titleNormToks as $tk) {
+                if (stripos($lc, $tk) !== false) {
+                    $chosenLead = $lc;
+                    break 2;
+                }
+            }
         }
+        $claimBasisText = $chosenLead;
+    } else {
+        $claimBasisText = $titleClean;
     }
 
-    // 4. Synthesize Verdict & Factual Trust Score
+    $claimKw = extractClaimKeywords($claimBasisText);
+    $claimTokenCount = count(preg_split('/\s+/u', trim($claimBasisText), -1, PREG_SPLIT_NO_EMPTY));
+    $wordCount = (int)($parsedContent["word_count"] ?? 0);
+    $isPlaceholderDomain = in_array($normalizedHost, ["example.com", "example.org", "example.net"], true);
+
+    $sharedSynthesis = null;
+    if (!$isKnownSatire && !$isPlaceholderDomain && $wordCount >= 15 && $claimTokenCount >= 5 && count($claimKw) >= 3) {
+        $subClaims = splitCompoundClaim($claimBasisText);
+        $retrievedEvidence = retrieveMultiSourceEvidenceForClaims($claimBasisText, $subClaims);
+        // Prevent a webpage domain from self-corroborating or self-contradicting its own page
+        $filterSelf = function($items) use ($normalizedHost) {
+            return array_values(array_filter($items, function($item) use ($normalizedHost) {
+                $d = strtolower(preg_replace('/^www\./i', '', trim((string)($item["domain"] ?? ""))));
+                return empty($d) || (stripos($d, $normalizedHost) === false && stripos($normalizedHost, $d) === false && stripos($d, "truthlens") === false);
+            }));
+        };
+        $retrievedEvidence["all_news"] = $filterSelf($retrievedEvidence["all_news"] ?? []);
+        $retrievedEvidence["all_fact_checks"] = $filterSelf($retrievedEvidence["all_fact_checks"] ?? []);
+        $retrievedEvidence["official_sources"] = $filterSelf($retrievedEvidence["official_sources"] ?? []);
+        if (!empty($retrievedEvidence["wikipedia"]["domain"]) && stripos($retrievedEvidence["wikipedia"]["domain"], $normalizedHost) !== false) {
+            $retrievedEvidence["wikipedia"] = null;
+        }
+        foreach ($retrievedEvidence["by_subclaim"] as $scIdx => $scBucket) {
+            $retrievedEvidence["by_subclaim"][$scIdx]["news"] = $filterSelf($scBucket["news"] ?? []);
+            $retrievedEvidence["by_subclaim"][$scIdx]["fact_checks"] = $filterSelf($scBucket["fact_checks"] ?? []);
+            if (!empty($scBucket["wikipedia"]["domain"]) && stripos($scBucket["wikipedia"]["domain"], $normalizedHost) !== false) {
+                $retrievedEvidence["by_subclaim"][$scIdx]["wikipedia"] = null;
+            }
+        }
+        $sharedSynthesis = synthesizeTruthLensFactCheck($claimBasisText, $subClaims, $retrievedEvidence, $mlResult);
+    }
+
+    // 4. Synthesize Verdict & Factual Trust Score from Shared Evidence Result
     if ($isKnownSatire) {
         $verdict = "False";
         $trustScore = 15;
@@ -1015,36 +1356,18 @@ function synthesizeTruthLensUrlAnalysis($effectiveUrl, $domain, $parsedContent, 
         $summary = "This webpage is published on a known satire/parody website. The claims are fictional.";
         $sourceCredibility = "Satirical / Parody Publication";
         $reasons[] = "Domain '$domain' is a recognized satirical outlet that produces fictional content.";
-    } elseif (!empty($contradictingSources)) {
-        $verdict = "False";
-        $trustScore = 18;
-        $isInsufficientEvidence = false;
-        $riskLevel = "Critical Risk";
-        $riskExplanation = "Webpage claims are directly contradicted or debunked by external fact-checking records.";
-        $summary = "The assertions on this webpage are refuted by verified external fact-checkers and reporting.";
-        $sourceCredibility = "Debunked Claims";
-        $reasons[] = "Contradicted by external reporting: " . $contradictingSources[0]["name"];
-    } elseif ($isMajorOfficial) {
-        $verdict = "Verified / True";
-        $trustScore = 94;
-        $isInsufficientEvidence = false;
-        $riskLevel = "Minimal Risk";
-        $riskExplanation = "Published on an authoritative governmental, academic, or top-tier news domain.";
-        $summary = "The content is hosted on an authoritative, verified institutional domain ($domain).";
-        $sourceCredibility = "Authoritative / Official Domain";
-        $reasons[] = "Published on official domain '$domain' with verified HTTPS infrastructure.";
-        if (!empty($author)) {
-            $reasons[] = "Content authored by '$author'.";
-        }
-    } elseif (!empty($supportingSources)) {
-        $verdict = "Verified / True";
-        $trustScore = 86;
-        $isInsufficientEvidence = false;
-        $riskLevel = "Minimal Risk";
-        $riskExplanation = "Core topics and claims are corroborated by external news reporting.";
-        $summary = "External news sources corroborate the reporting and subject matter of this webpage.";
-        $sourceCredibility = "Corroborated Web Source";
-        $reasons[] = "Corroborated by external wire reporting: " . $supportingSources[0]["name"];
+    } elseif (!empty($sharedSynthesis)) {
+        $verdict = $sharedSynthesis["verdict"] ?? "Needs Further Verification";
+        $trustScore = $sharedSynthesis["trust_score"] ?? null;
+        $isInsufficientEvidence = !empty($sharedSynthesis["is_insufficient_evidence"]);
+        $riskLevel = $sharedSynthesis["risk_level"] ?? "Moderate Caution Risk";
+        $riskExplanation = $sharedSynthesis["risk_explanation"] ?? "Webpage content evaluation completed.";
+        $summary = $sharedSynthesis["summary"] ?? "Webpage content evaluation completed.";
+        $sourceCredibility = $sharedSynthesis["source_credibility"] ?? "Evaluated External Evidence";
+        $supportingSources = $sharedSynthesis["supporting_sources"] ?? [];
+        $contradictingSources = $sharedSynthesis["contradicting_sources"] ?? [];
+        $evaluatedSubClaims = $sharedSynthesis["sub_claims"] ?? [];
+        $reasons = $sharedSynthesis["reasons"] ?? [];
     } else {
         // Insufficient external evidence -> strictly null trust score
         $verdict = "Needs Further Verification";
@@ -1057,11 +1380,8 @@ function synthesizeTruthLensUrlAnalysis($effectiveUrl, $domain, $parsedContent, 
         $reasons[] = "No matching wire reports or institutional fact-checks were found for this article.";
     }
 
-    // Add ML note to reasons
-    $reasons[] = "ML Stylistic Analysis: Classified text style as $mlPrediction (Confidence: " . round($mlConfidence * 100, 1) . "%, Bridge: $mlBridge).";
-
-    $evidenceSupportingScore = $trustScore !== null 
-        ? "Trust score of $trustScore% determined based on domain credibility ($domain) and " . (count($supportingSources) + count($contradictingSources)) . " corroborating external sources."
+    $evidenceSupportingScore = $trustScore !== null
+        ? "Trust score of $trustScore% determined from multi-source evidence synthesis (" . (count($supportingSources) + count($contradictingSources)) . " external sources evaluated)."
         : "Trust score is recorded as N/A due to insufficient external corroboration.";
 
     return [
@@ -1071,11 +1391,13 @@ function synthesizeTruthLensUrlAnalysis($effectiveUrl, $domain, $parsedContent, 
         "risk_level" => $riskLevel,
         "risk_explanation" => $riskExplanation,
         "summary" => $summary,
+        "original_explanation" => buildThreeLineOriginalExplanation($verdict, $supportingSources, $contradictingSources, $reasons, $sourceCredibility, $isInsufficientEvidence, $summary),
         "reasons" => $reasons,
         "evidence_supporting_score" => $evidenceSupportingScore,
+        "sub_claims" => $evaluatedSubClaims,
         "supporting_sources" => $supportingSources,
         "contradicting_sources" => $contradictingSources,
-        "metrics" => buildDefaultUrlMetrics($trustScore),
+        "metrics" => !empty($sharedSynthesis["metrics"]) ? $sharedSynthesis["metrics"] : buildDefaultUrlMetrics($trustScore),
         "source_credibility" => $sourceCredibility,
         "ml_classification" => $mlPrediction,
         "ml_confidence" => $mlConfidence,
@@ -1220,7 +1542,16 @@ Return JSON matching this exact structure:
 }
 
 function buildDefaultUrlMetrics($trustScore) {
-    $score = $trustScore !== null ? $trustScore : 50;
+    if ($trustScore === null) {
+        return [
+            ["label" => "Domain Credibility", "percentage" => 0],
+            ["label" => "Content Accuracy", "percentage" => 0],
+            ["label" => "Author Transparency", "percentage" => 0],
+            ["label" => "Security Footprint", "percentage" => 0],
+            ["label" => "External Corroboration", "percentage" => 0]
+        ];
+    }
+    $score = (int)$trustScore;
     return [
         ["label" => "Domain Credibility", "percentage" => $score],
         ["label" => "Content Accuracy", "percentage" => $score],

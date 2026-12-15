@@ -1,0 +1,45 @@
+{
+    "phase": "6.13",
+    "title": "Final Model Validation",
+    "timestamp": "2026-11-27T13:52:02.281629",
+    "validation_basis": "Validation of Phase 6.12 saved fair-comparison metrics",
+    "common_claims": 38,
+    "metrics": {
+        "phase_6_6": {
+            "accuracy_percent": 81.58,
+            "calculated_accuracy_percent": 81.58,
+            "correct_predictions": 31,
+            "average_latency_sec": 0.4506
+        },
+        "phase_6_8": {
+            "accuracy_percent": 94.74,
+            "calculated_accuracy_percent": 94.74,
+            "correct_predictions": 36,
+            "average_latency_sec": 4.6008
+        }
+    },
+    "comparison": {
+        "accuracy_improvement_percentage_points": 13.16,
+        "latency_ratio": 10.21
+    },
+    "selected_model": "Phase 6.8",
+    "expected_selection": "Phase 6.8",
+    "checks": {
+        "phase_6_6_accuracy_correct": true,
+        "phase_6_8_accuracy_correct": true,
+        "accuracy_improvement_correct": true,
+        "latency_ratio_correct": true,
+        "phase_6_8_has_higher_accuracy": true,
+        "phase_6_8_has_more_correct_predictions": true,
+        "common_claim_count_valid": true,
+        "selected_model_matches_metrics": true
+    },
+    "all_checks_passed": true,
+    "validation_status": "PASS",
+    "limitations": [
+        "This phase validates saved Phase 6.12 metrics.",
+        "It does not rerun model predictions.",
+        "It does not independently evaluate the original dataset.",
+        "It is not an independent reproduction of the experiment."
+    ]
+}

@@ -3,10 +3,26 @@
 .env.*
 .ev
 !.env.example
+config/.auth_secret
+
+# Python environments, caches & large model weights
+venv/
+**/venv/
+__pycache__/
+**/__pycache__/
+*.pyc
+*.gguf
+*.bin
+*.safetensors
+ml_engine/slm_engine/models/
+ml_engine/slm_engine/truthlens_qwen_lora/
 
 # Uploads
 uploads/profile_pictures/*
 !uploads/profile_pictures/.htaccess
+uploads/scanned_images/*
+!uploads/scanned_images/.htaccess
+upload/
 
 # Logs & temporary files
 *.log

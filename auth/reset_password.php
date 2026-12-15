@@ -2,207 +2,232 @@
 header("Content-Type: application/json; charset=UTF-8");
 
 require_once __DIR__ . "/../config/db.php";
-require_once __DIR__ . "/../config/mail.php";
+require_once __DIR__ . "/../config/auth_helper.php";
+
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     http_response_code(405);
-    echo json_encode(["success" => false, "message" => "POST method required"]);
+    echo json_encode([
+        "success" => false,
+        "message" => "POST method required"
+    ]);
     exit;
 }
 
 $rawInput = file_get_contents("php://input");
 $data = json_decode($rawInput, true);
+
 if (!is_array($data)) {
     $data = $_POST;
 }
 
-$email = isset($data["email"]) && is_string($data["email"]) ? strtolower(trim($data["email"])) : "";
-$newPassword = $data["new_password"] ?? ($data["newPassword"] ?? ($data["password"] ?? null));
-$confirmPassword = $data["confirm_password"] ?? ($data["confirmPassword"] ?? null);
-$resetToken = isset($data["reset_token"]) && is_string($data["reset_token"]) ? trim($data["reset_token"]) : "";
-$otpRaw = $data["otp"] ?? ($data["code"] ?? null);
-$otp = ($otpRaw !== null) ? trim((string)$otpRaw) : "";
+$email = isset($data["email"]) && is_string($data["email"])
+    ? strtolower(trim($data["email"]))
+    : "";
 
-// Validate email format
+$newPassword = $data["new_password"]
+    ?? ($data["newPassword"] ?? ($data["password"] ?? null));
+
+$confirmPassword = $data["confirm_password"]
+    ?? ($data["confirmPassword"] ?? null);
+
+$rawToken = getRequestRecoveryToken($data);
+$authenticatedUserId = getAuthenticatedUserId();
+if ((!$authenticatedUserId || $authenticatedUserId <= 0) && is_array($data)) {
+    $bodyAuthToken = $data["token"] ?? ($data["auth_token"] ?? null);
+    if (is_string($bodyAuthToken) && trim($bodyAuthToken) !== "") {
+        $authenticatedUserId = verifyUserToken($bodyAuthToken);
+    }
+}
+
+// Validate email
 if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 150) {
     http_response_code(400);
-    echo json_encode(["success" => false, "message" => "Enter a valid email address (maximum 150 characters)"]);
-    exit;
-}
-
-// Validate new password
-if (!is_string($newPassword) || strlen($newPassword) < 8) {
-    http_response_code(400);
-    echo json_encode(["success" => false, "message" => "Password must contain at least 8 characters"]);
-    exit;
-}
-
-// Validate password confirmation
-if ($newPassword !== $confirmPassword) {
-    http_response_code(400);
-    echo json_encode(["success" => false, "message" => "Passwords do not match"]);
-    exit;
-}
-
-// Check user existence
-$userStmt = $conn->prepare("SELECT id FROM users WHERE LOWER(email) = ? LIMIT 1");
-if (!$userStmt) {
-    error_log("TruthLens reset_password user query prep failed: " . $conn->error);
-    http_response_code(500);
-    echo json_encode(["success" => false, "message" => "Password reset failed"]);
-    exit;
-}
-$userStmt->bind_param("s", $email);
-$userStmt->execute();
-$userResult = $userStmt->get_result();
-$user = $userResult ? $userResult->fetch_assoc() : null;
-$userStmt->close();
-
-if (!$user) {
-    http_response_code(404);
-    echo json_encode(["success" => false, "message" => "No account found registered with this email address"]);
-    exit;
-}
-
-// Check for verified, unconsumed OTP record
-if ($resetToken !== "") {
-    $stmt = $conn->prepare(
-        "SELECT id, email, otp_hash, is_verified, is_used, expires_at, verified_at 
-         FROM password_resets 
-         WHERE LOWER(email) = ? AND reset_token = ? AND is_verified = 1 AND is_used = 0 
-         ORDER BY id DESC 
-         LIMIT 1"
-    );
-    $stmt->bind_param("ss", $email, $resetToken);
-} else {
-    $stmt = $conn->prepare(
-        "SELECT id, email, otp_hash, is_verified, is_used, expires_at, verified_at 
-         FROM password_resets 
-         WHERE LOWER(email) = ? AND is_verified = 1 AND is_used = 0 
-         ORDER BY id DESC 
-         LIMIT 1"
-    );
-    $stmt->bind_param("s", $email);
-}
-
-if (!$stmt) {
-    error_log("TruthLens reset_password check prep failed: " . $conn->error);
-    http_response_code(500);
-    echo json_encode(["success" => false, "message" => "Password reset failed"]);
-    exit;
-}
-
-$stmt->execute();
-$result = $stmt->get_result();
-$record = $result ? $result->fetch_assoc() : null;
-$stmt->close();
-
-if (!$record) {
-    http_response_code(403);
     echo json_encode([
         "success" => false,
-        "message" => "Password reset unauthorized. You must verify your OTP before resetting your password."
+        "message" => "Enter a valid email address"
     ]);
     exit;
 }
 
-$recordId = (int)$record["id"];
+$hasValidTokenFormat = preg_match('/^[a-f0-9]{64}$/', $rawToken) === 1;
+$hasAuthSession = ($authenticatedUserId !== null && $authenticatedUserId > 0);
 
-// Check if verification session has expired (allowed within 15 minutes of verification)
-$verifiedTime = !empty($record["verified_at"]) ? strtotime($record["verified_at"]) : 0;
-if ($verifiedTime === 0 || (time() - $verifiedTime) > 900) {
-    $expStmt = $conn->prepare("UPDATE password_resets SET is_used = 1 WHERE id = ?");
-    if ($expStmt) {
-        $expStmt->bind_param("i", $recordId);
-        $expStmt->execute();
-        $expStmt->close();
-    }
-    http_response_code(410);
+// Strictly forbid password resets based solely on knowing an email address
+if (!$hasValidTokenFormat && !$hasAuthSession) {
+    http_response_code(401);
     echo json_encode([
         "success" => false,
-        "message" => "Verification session has expired. Please verify your OTP again."
+        "message" => "Unauthorized: Password reset requires an active account session or a verified device recovery authorization."
     ]);
     exit;
 }
 
-// If an OTP was provided in the reset request, verify it matches
-if ($otp !== "") {
-    if (!password_verify($otp, $record["otp_hash"])) {
-        http_response_code(400);
+// Validate password
+if (!is_string($newPassword) || strlen($newPassword) < 8 || strlen($newPassword) > 72) {
+    http_response_code(400);
+    echo json_encode([
+        "success" => false,
+        "message" => "Password must contain 8 to 72 bytes"
+    ]);
+    exit;
+}
+
+// Confirm password
+if (!is_string($confirmPassword) || $newPassword !== $confirmPassword) {
+    http_response_code(400);
+    echo json_encode([
+        "success" => false,
+        "message" => "Passwords do not match"
+    ]);
+    exit;
+}
+
+// Hash password before transaction
+$passwordHash = password_hash($newPassword, PASSWORD_DEFAULT);
+
+if (!is_string($passwordHash)) {
+    http_response_code(500);
+    echo json_encode([
+        "success" => false,
+        "message" => "Failed to process new password"
+    ]);
+    exit;
+}
+
+$transactionStarted = false;
+
+try {
+    $conn->begin_transaction();
+    $transactionStarted = true;
+
+    // Confirm that the account exists and lock its row.
+    $userStmt = $conn->prepare(
+        "SELECT id FROM users WHERE LOWER(TRIM(email)) = ? LIMIT 1 FOR UPDATE"
+    );
+
+    $userStmt->bind_param("s", $email);
+    $userStmt->execute();
+
+    $userResult = $userStmt->get_result();
+    $user = $userResult->fetch_assoc();
+    $userStmt->close();
+
+    if (!$user) {
+        $conn->rollback();
+        $transactionStarted = false;
+
+        http_response_code(403);
         echo json_encode([
             "success" => false,
-            "message" => "Invalid OTP code provided for password reset"
+            "message" => "Password reset authorization is invalid or expired"
         ]);
         exit;
     }
-}
 
-// Securely hash the new password using password_hash()
-$passwordHash = password_hash($newPassword, PASSWORD_DEFAULT);
-if (!is_string($passwordHash)) {
-    http_response_code(500);
-    echo json_encode(["success" => false, "message" => "Failed to process new password"]);
-    exit;
-}
+    $userId = (int)$user["id"];
+    $authorizedBySession = ($hasAuthSession && $authenticatedUserId === $userId);
+    $authorizedByToken = false;
+    $matchedRecordId = null;
 
-// Begin database transaction for safe atomic update
-if (!$conn->begin_transaction()) {
-    error_log("TruthLens reset_password transaction failed: " . $conn->error);
-    http_response_code(500);
-    echo json_encode(["success" => false, "message" => "Password reset failed"]);
-    exit;
-}
+    if (!$authorizedBySession && $hasValidTokenFormat) {
+        $tokenHash = hash("sha256", $rawToken);
+        $stmt = $conn->prepare(
+            "SELECT id, expires_at
+             FROM password_resets
+             WHERE LOWER(TRIM(email)) = ?
+               AND (reset_token = ? OR reset_token = ?)
+               AND is_verified = 1
+               AND is_used = 0
+             ORDER BY id DESC
+             LIMIT 1
+             FOR UPDATE"
+        );
+        $stmt->bind_param("sss", $email, $tokenHash, $rawToken);
+        $stmt->execute();
+        $result = $stmt->get_result();
+        $record = $result->fetch_assoc();
+        $stmt->close();
 
-// 1. Update user password
-$updateUserStmt = $conn->prepare("UPDATE users SET password = ? WHERE LOWER(email) = ?");
-if (!$updateUserStmt) {
-    error_log("TruthLens reset_password user update prep failed: " . $conn->error);
-    $conn->rollback();
-    http_response_code(500);
-    echo json_encode(["success" => false, "message" => "Password reset failed"]);
-    exit;
-}
+        if ($record) {
+            $expiry = strtotime($record["expires_at"]);
+            if ($expiry === false || $expiry <= time()) {
+                $conn->rollback();
+                $transactionStarted = false;
 
-$updateUserStmt->bind_param("ss", $passwordHash, $email);
-if (!$updateUserStmt->execute()) {
-    error_log("TruthLens reset_password user update failed: " . $updateUserStmt->error);
-    $updateUserStmt->close();
-    $conn->rollback();
-    http_response_code(500);
-    echo json_encode(["success" => false, "message" => "Password reset failed"]);
-    exit;
-}
-$updateUserStmt->close();
+                http_response_code(410);
+                echo json_encode([
+                    "success" => false,
+                    "message" => "Password recovery authorization has expired. Please sign in again on this device."
+                ]);
+                exit;
+            }
+            $authorizedByToken = true;
+            $matchedRecordId = (int)$record["id"];
+        }
+    }
 
-// 2. Consume OTP record (set is_used = 1, single-use enforcement)
-$consumeStmt = $conn->prepare("UPDATE password_resets SET is_used = 1, used_at = NOW() WHERE id = ?");
-if ($consumeStmt) {
-    $consumeStmt->bind_param("i", $recordId);
-    $consumeStmt->execute();
-    $consumeStmt->close();
-}
+    if (!$authorizedBySession && !$authorizedByToken) {
+        $conn->rollback();
+        $transactionStarted = false;
 
-// Invalidate any other active reset records for this email
-$cleanupStmt = $conn->prepare("UPDATE password_resets SET is_used = 1 WHERE LOWER(email) = ? AND is_used = 0");
-if ($cleanupStmt) {
+        http_response_code(403);
+        echo json_encode([
+            "success" => false,
+            "message" => $hasAuthSession
+                ? "Forbidden: Authenticated account does not match the submitted email address"
+                : "Password reset authorization is invalid or missing for this device"
+        ]);
+        exit;
+    }
+
+    // Update password.
+    $updateStmt = $conn->prepare(
+        "UPDATE users SET password = ? WHERE id = ?"
+    );
+    $updateStmt->bind_param("si", $passwordHash, $userId);
+    $updateStmt->execute();
+    $updateStmt->close();
+
+    // Consume all active recovery/reset records for this email so tokens are single-use.
+    $cleanupStmt = $conn->prepare(
+        "UPDATE password_resets
+         SET is_used = 1, used_at = NOW()
+         WHERE LOWER(TRIM(email)) = ?
+           AND is_used = 0"
+    );
     $cleanupStmt->bind_param("s", $email);
     $cleanupStmt->execute();
     $cleanupStmt->close();
-}
 
-if (!$conn->commit()) {
-    error_log("TruthLens reset_password commit failed: " . $conn->error);
-    $conn->rollback();
+    $conn->commit();
+    $transactionStarted = false;
+
+    http_response_code(200);
+    echo json_encode([
+        "success" => true,
+        "message" => "Password has been reset successfully. You can now log in with your new password."
+    ]);
+
+} catch (Throwable $e) {
+
+    if ($transactionStarted) {
+        try {
+            $conn->rollback();
+        } catch (Throwable $rollbackError) {
+            error_log("TruthLens reset_password rollback failed");
+        }
+    }
+
+    error_log("TruthLens reset_password processing failed: " . $e->getMessage());
+
     http_response_code(500);
-    echo json_encode(["success" => false, "message" => "Password reset failed"]);
-    exit;
+    echo json_encode([
+        "success" => false,
+        "message" => "Password reset failed. Please try again."
+    ]);
 }
-
-http_response_code(200);
-echo json_encode([
-    "success" => true,
-    "message" => "Password has been reset successfully. You can now log in with your new password."
-]);
 
 $conn->close();
 ?>

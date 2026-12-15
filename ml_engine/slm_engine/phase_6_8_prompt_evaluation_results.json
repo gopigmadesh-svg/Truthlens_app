@@ -1,0 +1,479 @@
+{
+    "phase": "6.8",
+    "evaluation_type": "improved_prompt_evaluation",
+    "total_claims": 50,
+    "evaluated_claims": 39,
+    "correct": 36,
+    "wrong": 3,
+    "skipped": 11,
+    "accuracy": 0.9231,
+    "accuracy_percent": 92.31,
+    "average_latency_sec": 4.5311,
+    "confusion_matrix": {
+        "TRUE": {
+            "TRUE": 1
+        },
+        "FALSE": {
+            "FALSE": 35,
+            "MISLEADING": 1
+        },
+        "UNVERIFIED": {
+            "FALSE": 1
+        },
+        "MISLEADING": {
+            "UNVERIFIED": 1
+        }
+    },
+    "results": [
+        {
+            "id": "unseen-001",
+            "category": "evidence_fact_checking",
+            "expected": "TRUE",
+            "predicted": "TRUE",
+            "correct": true,
+            "latency_sec": 7.057,
+            "response": "Label: TRUE\n\nExplanation: The evidence provided directly confirms the claim by stating that the LIGO detectors observed a transient gravitational-wave signal (GW150914) on September 14, 2015, matching the waveform predicted by general relativity for the inspiral and merger of a pair of black holes. This aligns with the claim that LIGO detected gravitational waves from a binary black hole merger in 2015."
+        },
+        {
+            "id": "unseen-002",
+            "category": "claim_verification_status",
+            "expected": "UNDETECTED",
+            "predicted": "TRUE",
+            "correct": false,
+            "latency_sec": 3.297,
+            "response": "Label: TRUE\n\nExplanation: The evidence provided directly supports the claim by stating that \"NASA's Voyager 1 spacecraft has crossed the heliopause into interstellar space.\" This information is sourced from NASA's official statement, which is a reliable source of information."
+        },
+        {
+            "id": "unseen-003",
+            "category": "health_science_misinformation",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 4.352,
+            "response": "Label: FALSE\n\nExplanation: The evidence provided does not support the claim. There is no reliable evidence to suggest that drinking raw, unpasteurized milk provides superior immune protection compared to commercial pasteurized milk. In fact, there is substantial scientific evidence that pasteurization significantly reduces the risk of illness and disease transmission, which is a common concern with raw milk."
+        },
+        {
+            "id": "unseen-004",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 6.495,
+            "response": "Label: FALSE\n\nExplanation: The claim that the White Star Line deliberately swapped the damaged Olympic with the Titanic for insurance fraud is not supported by the evidence provided. The evidence suggests that artifacts and machinery recovered from the wreck site consistently bear the Titanic's unique shipyard yard number 401, while the Olympic had number 400. The structural differences in portholes and B-deck layout make an undetected switch physically and logistically impossible. This contradicts the claim that the swap was made for insurance fraud."
+        },
+        {
+            "id": "unseen-005",
+            "category": "uncertainty_handling",
+            "expected": "UNVERIFIED",
+            "predicted": "FALSE",
+            "correct": false,
+            "latency_sec": 3.573,
+            "response": "Label: FALSE\n\nExplanation: Hydraulic smoke in the cockpit is not a reason for a flight to be diverted. Diverting a flight is typically due to mechanical issues, bad weather, or other safety-related reasons. The provided information is a misrepresentation of the reason for the flight's diversion."
+        },
+        {
+            "id": "unseen-006",
+            "category": "tech_ai_misinformation",
+            "expected": "UNDETECTED",
+            "predicted": "MISLEADING",
+            "correct": false,
+            "latency_sec": 4.517,
+            "response": "Label: MISLEADING\n\nExplanation: The claim does not provide reliable evidence to support its statement. It implies that citizens should respond to the 'FedEx Courier Customs Drug Parcel' phone scam by calling a specific number, but the evidence provided does not support this claim. The claim also suggests that the scam operates in a way that is not described in the evidence, making it misleading."
+        },
+        {
+            "id": "unseen-007",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 5.541,
+            "response": "Label: FALSE\n\nExplanation: The evidence provided indicates that ingesting daily cassia cinnamon does not reverse Type 1 or Type 2 diabetes permanently. It shows that the supplementation has inconsistent, statistically negligible effects on HbA1c levels, and that cinnamon cannot replace endogenous insulin or reverse pancreatic beta-cell autoimmune destruction in Type 1 diabetes. Therefore, the claim that cinnamon can cure diabetes completely by replacing insulin is not supported by the available evidence."
+        },
+        {
+            "id": "unseen-008",
+            "category": "tech_ai_misinformation",
+            "expected": "FALSE",
+            "predicted": "MISLEADING",
+            "correct": false,
+            "latency_sec": 5.191,
+            "response": "Label: MISLEADING\n\nExplanation: The claim suggests that a red dot in WhatsApp call notifications indicates government recording of voice calls. However, this is not supported by any evidence provided. The evidence states that \"WhatsApp-la 'Red dot in call means govt is recording your voice calls' nu oru message varudhu,\" which indicates that the message itself is misleading or unreliable. Therefore, the claim presented in the evidence is misleading."
+        },
+        {
+            "id": "unseen-009",
+            "category": "source_credibility_bias",
+            "expected": "UNDETECTED",
+            "predicted": "UNVERIFIED",
+            "correct": false,
+            "latency_sec": 4.125,
+            "response": "Label: UNVERIFIED\n\nExplanation: The evidence provided is insufficient to determine the truth or falsity of the claim. Without any specific information about the content of the report, its source, or any reputable sources that corroborate or refute the claims made, the claim cannot be verified. Therefore, it falls into the category of \"UNVERIFIED.\""
+        },
+        {
+            "id": "unseen-010",
+            "category": "truthlens_usage",
+            "expected": "MISLEADING",
+            "predicted": "UNVERIFIED",
+            "correct": false,
+            "latency_sec": 2.801,
+            "response": "Label: UNVERIFIED\n\nExplanation: The Trust Score being 'N/A' indicates that there is insufficient reliable evidence to determine the validity of the claim. Therefore, the claim cannot be confirmed or denied based on the available information."
+        },
+        {
+            "id": "unseen-011",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 4.706,
+            "response": "Label: FALSE\n\nExplanation: The claim states that Arctic sea ice has expanded to record high levels this year. However, the retrieved evidence shows that September Arctic sea ice minimum extents remain among the lowest on satellite record. This indicates a downward trend of approximately 12.2% per decade relative to 1981-2010 averages, contradicting the claim."
+        },
+        {
+            "id": "unseen-012",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 5.218,
+            "response": "Label: FALSE\n\nExplanation: The evidence shows that the Arctic sea ice minimum extents have remained among the lowest on satellite record and have shown a downward trend of approximately 12.2% per decade relative to 1981–2010 averages. This contradicts the claim that Arctic sea ice has expanded to record high levels this year. The downward trend indicates that the sea ice is declining, not expanding."
+        },
+        {
+            "id": "unseen-013",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 4.33,
+            "response": "Label: FALSE\n\nExplanation: The evidence shows that the Arctic sea ice minimum extents remain among the lowest on satellite record, indicating a downward trend of approximately 12.2% per decade relative to 1981–2010 averages. This directly contradicts the claim that Arctic sea ice has expanded to record high levels this year."
+        },
+        {
+            "id": "unseen-014",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 4.455,
+            "response": "Label: FALSE\n\nExplanation: The retrieved evidence shows that the September Arctic sea ice minimum extents remain among the lowest on satellite record, indicating a downward trend of approximately 12.2% per decade relative to 1981–2010 averages. This directly contradicts the claim that Arctic sea ice has expanded to record high levels this year."
+        },
+        {
+            "id": "unseen-015",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 4.449,
+            "response": "Label: FALSE\n\nExplanation: The evidence indicates that the September Arctic sea ice minimum extents have remained among the lowest on satellite record, showing a downward trend of approximately 12.2% per decade relative to 1981–2010 averages. This directly contradicts the claim that Arctic sea ice has expanded to record high levels this year."
+        },
+        {
+            "id": "unseen-016",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 4.536,
+            "response": "Label: FALSE\n\nExplanation: The evidence provided shows that the September Arctic sea ice minimum extents have remained among the lowest on satellite record, indicating a downward trend of approximately 12.2% per decade relative to 1981–2010 averages. This directly contradicts the claim that Arctic sea ice has expanded to record high levels this year."
+        },
+        {
+            "id": "unseen-017",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 5.977,
+            "response": "Label: FALSE\n\nExplanation: The evidence provided shows that the September Arctic sea ice minimum extents are among the lowest on the satellite record, indicating a downward trend of approximately 12.2% per decade relative to 1981-2010 averages. This directly contradicts the claim that Arctic sea ice has expanded to record high levels this year. The NSIDC and NASA satellite measurements show that the Arctic sea ice has been decreasing over the past several decades, not increasing."
+        },
+        {
+            "id": "unseen-018",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 4.52,
+            "response": "Label: FALSE\n\nExplanation: The evidence provided indicates that the September Arctic sea ice minimum extents have remained among the lowest on satellite record, showing a downward trend of approximately 12.2% per decade relative to 1981–2010 averages. This directly contradicts the claim that Arctic sea ice has expanded to record high levels this year."
+        },
+        {
+            "id": "unseen-019",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 3.405,
+            "response": "Label: FALSE\n\nExplanation: The evidence directly contradicts the claim by stating that consuming crushed apple seeds can cause acute cyanide poisoning with zero antiviral efficacy. This information clearly shows that consuming crushed apple seeds does not prevent viral influenza, thus the claim is false."
+        },
+        {
+            "id": "unseen-020",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 2.922,
+            "response": "Label: FALSE\n\nExplanation: The evidence clearly indicates that consuming crushed apple seeds can cause acute cyanide poisoning, which is lethal. Therefore, there is no evidence that consuming crushed apple seeds prevents viral influenza, making the claim FALSE."
+        },
+        {
+            "id": "unseen-021",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 3.084,
+            "response": "Label: FALSE\n\nExplanation: The evidence clearly indicates that consuming crushed apple seeds can lead to acute cyanide poisoning, which is lethal and has zero antiviral efficacy. Therefore, the claim that consuming crushed apple seeds prevents viral influenza is FALSE."
+        },
+        {
+            "id": "unseen-022",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 3.455,
+            "response": "Label: FALSE\n\nExplanation: The evidence clearly indicates that consuming crushed apple seeds, which contain amygdalin (a cyanogenic glycoside), can cause acute cyanide poisoning with zero antiviral efficacy. This directly contradicts the claim that crushed apple seeds prevent viral influenza."
+        },
+        {
+            "id": "unseen-023",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 5.551,
+            "response": "Label: FALSE\n\nExplanation: The claim that consuming crushed apple seeds prevents viral influenza is false based on the evidence provided. Medical Toxicology Reviews states that apple seeds contain amygdalin, which is a cyanogenic glycoside that hydrolyzes into hydrogen cyanide in the digestive tract. Ingesting large quantities of this compound can cause acute cyanide poisoning with zero antiviral efficacy. This directly contradicts the claim that crushed apple seeds prevent viral influenza."
+        },
+        {
+            "id": "unseen-024",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 2.687,
+            "response": "Label: FALSE\n\nExplanation: The evidence clearly contradicts the claim by stating that consuming crushed apple seeds can cause acute cyanide poisoning, which has zero antiviral efficacy. Therefore, the claim is false."
+        },
+        {
+            "id": "unseen-025",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 5.234,
+            "response": "Label: FALSE\n\nExplanation: The evidence provided clearly contradicts the claim. The medical Toxicology Review states that amygdalin (a cyanogenic glycoside) in apple seeds hydrolyzes into hydrogen cyanide, which is lethal. Ingesting large quantities of this compound causes acute cyanide poisoning with zero antiviral efficacy, thereby preventing viral influenza. Therefore, the claim that consuming crushed apple seeds prevents viral influenza is false."
+        },
+        {
+            "id": "unseen-026",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 4.692,
+            "response": "Label: FALSE\n\nExplanation: The evidence clearly shows that apple seeds, even when crushed, contain cyanogenic glycosides like amygdalin, which hydrolyze into lethal hydrogen cyanide. Ingesting them can cause acute cyanide poisoning, which has zero antiviral efficacy. Therefore, the claim that consuming crushed apple seeds prevents viral influenza is directly contradicted by the evidence."
+        },
+        {
+            "id": "unseen-027",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 3.486,
+            "response": "Label: FALSE\n\nExplanation: The evidence provided by the International Civil Aviation Organization (ICAO) Navigation Standards states that commercial aircraft navigate Great Circle routes, which represent the shortest three-dimensional distance between two airports. This directly contradicts the claim that aircraft fly along straight Euclidean paths."
+        },
+        {
+            "id": "unseen-028",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 5.393,
+            "response": "Label: FALSE\n\nExplanation: The claim states that commercial aircraft fly along straight Euclidean paths rather than curved Great Circle routes. However, the retrieved evidence from the International Civil Aviation Organization (ICAO) Navigation Standards indicates that aircraft navigate Great Circle routes, which are geodesics on an oblate spheroid Earth. These routes represent the shortest three-dimensional distance between two airports. Therefore, the claim is directly contradicted by the evidence provided."
+        },
+        {
+            "id": "unseen-029",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 4.653,
+            "response": "Label: FALSE\n\nExplanation: The evidence provided by the International Civil Aviation Organization (ICAO) Navigation Standards states that aircraft navigate Great Circle routes, which are geodesics on an oblate spheroid Earth. These routes represent the shortest three-dimensional distance between two airports. Therefore, the claim that commercial aircraft fly along straight Euclidean paths rather than curved Great Circle routes is false."
+        },
+        {
+            "id": "unseen-030",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 3.796,
+            "response": "Label: FALSE\n\nExplanation: The evidence states that commercial aircraft navigate Great Circle routes, which are geodesics on an oblate spheroid Earth, representing the shortest three-dimensional distance between two airports. This contradicts the claim that aircraft fly along straight Euclidean paths. Therefore, the claim is FALSE."
+        },
+        {
+            "id": "unseen-031",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 4.698,
+            "response": "Label: FALSE\n\nExplanation: The evidence provided by the International Civil Aviation Organization (ICAO) Navigation Standards indicates that commercial aircraft navigate Great Circle routes, which are geodesics on an oblate spheroid Earth. These routes represent the shortest three-dimensional distance between two airports. Therefore, the claim that commercial aircraft fly along straight Euclidean paths rather than curved Great Circle routes is false."
+        },
+        {
+            "id": "unseen-032",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 6.065,
+            "response": "Label: FALSE\n\nExplanation: The claim that commercial aircraft fly along straight Euclidean paths rather than curved Great Circle routes is incorrect. According to the retrieved evidence from the International Civil Aviation Organization (ICAO) Navigation Standards, aircraft navigate Great Circle routes, which represent the shortest three-dimensional distance between two airports. These routes are geodesics on an oblate spheroid Earth, which are not straight Euclidean paths. Therefore, the claim is misleading and does not align with the actual aviation navigation practices."
+        },
+        {
+            "id": "unseen-033",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 5.027,
+            "response": "Label: FALSE\n\nExplanation: The claim states that commercial aircraft fly along straight Euclidean paths rather than curved Great Circle routes. However, the retrieved evidence from the International Civil Aviation Organization (ICAO) Navigation Standards indicates that aircraft navigate Great Circle routes, which represent the shortest three-dimensional distance between two airports on an oblate spheroid Earth. This directly contradicts the claim that aircraft fly along straight Euclidean paths."
+        },
+        {
+            "id": "unseen-034",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 4.859,
+            "response": "Label: FALSE\n\nExplanation: The claim that commercial aircraft fly along straight Euclidean paths rather than curved Great Circle routes is incorrect based on the evidence provided. The evidence states that aircraft navigate Great Circle routes, which are geodesics on an oblate spheroid Earth, representing the shortest three-dimensional distance between two airports. This directly contradicts the claim that aircraft fly along straight Euclidean paths."
+        },
+        {
+            "id": "unseen-035",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 4.036,
+            "response": "Label: FALSE\n\nExplanation: The provided evidence directly contradicts the claim. The iOS Hardware Security Architecture Documentation explicitly states that Apple mobile devices mandate an authenticated user passcode unlock before initiating any USB data protocol connection. This means that the claim that public USB charging stations can inject firmware malware into locked iOS devices without user confirmation is false."
+        },
+        {
+            "id": "unseen-036",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 3.923,
+            "response": "Label: FALSE\n\nExplanation: The retrieved evidence confirms that iOS devices require an authenticated user passcode unlock before initiating any USB data protocol connection. This means that the power pins remain electrically isolated from data lines, making it impossible for a firmware malware injection to occur without user confirmation. Therefore, the claim is false."
+        },
+        {
+            "id": "unseen-037",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 5.817,
+            "response": "Label: FALSE\n\nExplanation: The claim states that public USB charging stations can inject firmware malware into locked iOS devices without user confirmation. However, the retrieved evidence from the iOS Hardware Security Architecture Documentation confirms that Apple mobile devices mandate an authenticated user passcode unlock before initiating any USB data protocol connection. This evidence directly contradicts the claim, as it shows that the passcode unlock is required to initiate the USB data protocol connection, making it impossible for firmware malware to be injected without user confirmation."
+        },
+        {
+            "id": "unseen-038",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 3.717,
+            "response": "Label: FALSE\n\nExplanation: The retrieved evidence directly contradicts the claim. The iOS Hardware Security Architecture Documentation explicitly states that Apple mobile devices mandate an authenticated user passcode unlock before initiating any USB data protocol connection. This means that public USB charging stations cannot inject firmware malware into locked iOS devices without user confirmation."
+        },
+        {
+            "id": "unseen-039",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 4.672,
+            "response": "Label: FALSE\n\nExplanation: The claim states that public USB charging stations can inject firmware malware into locked iOS devices without user confirmation. However, the retrieved evidence from the iOS Hardware Security Architecture Documentation indicates that power pins remain electrically isolated from data lines, which prevents malware from being injected into the device without the user's passcode. This directly contradicts the claim, making the claim FALSE."
+        },
+        {
+            "id": "unseen-040",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 3.831,
+            "response": "Label: FALSE\n\nExplanation: The retrieved evidence explicitly states that iOS devices mandate an authenticated user passcode unlock before initiating any USB data protocol connection. This implies that the power pins remain electrically isolated from data lines, preventing malware from being injected into locked iOS devices without user confirmation. Therefore, the claim is false."
+        },
+        {
+            "id": "unseen-041",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 5.114,
+            "response": "Label: FALSE\n\nExplanation: The claim states that public USB charging stations can inject firmware malware into locked iOS devices without user confirmation. However, the retrieved evidence states that Apple mobile devices mandate an authenticated user passcode unlock before initiating any USB data protocol connection. This implies that user confirmation is required before any data transfer occurs, including firmware updates. Therefore, the claim is false because it contradicts the security protocol implemented by Apple devices."
+        },
+        {
+            "id": "unseen-042",
+            "category": "evidence_fact_checking",
+            "expected": "FALSE",
+            "predicted": "FALSE",
+            "correct": true,
+            "latency_sec": 4.312,
+            "response": "Label: FALSE\n\nExplanation: The retrieved evidence shows that public USB charging stations cannot inject firmware malware into locked iOS devices without user confirmation. The iOS Hardware Security Architecture Documentation explicitly states that Apple mobile devices require an authenticated user passcode unlock before initiating any USB data protocol connection, which prevents the injection of malware into locked devices. This evidence directly contradicts the claim."
+        },
+        {
+            "id": "unseen-043",
+            "category": "evidence_fact_checking",
+            "expected": "UNDETECTED",
+            "predicted": "TRUE",
+            "correct": false,
+            "latency_sec": 5.269,
+            "response": "Label: TRUE\n\nExplanation: The evidence provided from NASA Lunar Science Mission Archives clearly states that the Moon is gravitationally tidally locked to Earth. This means the Moon's orbital period around Earth (27.3 days) equals its rotational period on its axis, which results in the same hemisphere always facing Earth. This directly supports the claim that the Moon's orbital period matches its rotational period, causing synchronous rotation."
+        },
+        {
+            "id": "unseen-044",
+            "category": "evidence_fact_checking",
+            "expected": "UNDETECTED",
+            "predicted": "TRUE",
+            "correct": false,
+            "latency_sec": 5.135,
+            "response": "Label: TRUE\n\nExplanation: The claim that the Moon's orbital period matches its rotational period, causing synchronous rotation, is supported by verified empirical evidence from NASA Lunar Science Mission Archives. The evidence clearly states that the Moon is gravitationally tidally locked to Earth, meaning its orbital period around Earth (27.3 days) equals its rotational period on its axis, which results in the Moon keeping the same hemisphere facing Earth."
+        },
+        {
+            "id": "unseen-045",
+            "category": "evidence_fact_checking",
+            "expected": "UNDETECTED",
+            "predicted": "TRUE",
+            "correct": false,
+            "latency_sec": 5.109,
+            "response": "Label: TRUE\n\nExplanation: The claim states that the Moon's orbital period matches its rotational period, causing synchronous rotation. The retrieved evidence from NASA's Lunar Science Mission Archives confirms this by stating that the Moon is gravitationally tidally locked to Earth, meaning its orbital period around Earth (27.3 days) equals its rotational period on its axis, keeping the same hemisphere facing Earth. This directly supports the claim."
+        },
+        {
+            "id": "unseen-046",
+            "category": "evidence_fact_checking",
+            "expected": "UNDETECTED",
+            "predicted": "TRUE",
+            "correct": false,
+            "latency_sec": 5.481,
+            "response": "Label: TRUE\n\nExplanation: The claim \"The Moon's orbital period matches its rotational period, causing synchronous rotation\" is supported by the evidence provided from NASA Lunar Science Mission Archives. The evidence states that the Moon is gravitationally tidally locked to Earth, meaning its orbital period around Earth (27.3 days) equals its rotational period on its axis. This directly indicates that the Moon has synchronous rotation, which is a consequence of its synchronous orbit."
+        },
+        {
+            "id": "unseen-047",
+            "category": "evidence_fact_checking",
+            "expected": "UNDETECTED",
+            "predicted": "TRUE",
+            "correct": false,
+            "latency_sec": 2.831,
+            "response": "Label: TRUE\n\nExplanation: The claim is supported by verified empirical documentation from NASA's Lunar Science Mission Archives. The statement accurately describes the Moon's orbital and rotational periods, which are indeed equal, leading to synchronous rotation."
+        },
+        {
+            "id": "unseen-048",
+            "category": "evidence_fact_checking",
+            "expected": "UNDETECTED",
+            "predicted": "TRUE",
+            "correct": false,
+            "latency_sec": 4.256,
+            "response": "Label: TRUE\n\nExplanation: The evidence provided from NASA Lunar Science Mission Archives clearly states that the Moon's orbital period around Earth is 27.3 days, which matches its rotational period on its axis. This indicates that the Moon is gravitationally tidally locked to Earth, meaning it rotates in sync with its orbit, causing synchronous rotation."
+        },
+        {
+            "id": "unseen-049",
+            "category": "evidence_fact_checking",
+            "expected": "UNDETECTED",
+            "predicted": "TRUE",
+            "correct": false,
+            "latency_sec": 4.811,
+            "response": "Label: TRUE\n\nExplanation: The retrieved evidence from NASA Lunar Science Mission Archives directly supports the claim that the Moon's orbital period matches its rotational period, causing synchronous rotation. This evidence confirms that the Moon is gravitationally tidally locked to Earth, where its orbital period around Earth (27.3 days) equals its rotational period on its axis, ensuring that the same hemisphere always faces Earth."
+        },
+        {
+            "id": "unseen-050",
+            "category": "evidence_fact_checking",
+            "expected": "UNDETECTED",
+            "predicted": "TRUE",
+            "correct": false,
+            "latency_sec": 4.092,
+            "response": "Label: TRUE\n\nExplanation: The claim is supported by the evidence provided, which states that the Moon is gravitationally tidally locked to Earth, meaning its orbital period around Earth (27.3 days) equals its rotational period on its axis, keeping the same hemisphere facing Earth. This directly supports the claim of synchronous rotation."
+        }
+    ]
+}
