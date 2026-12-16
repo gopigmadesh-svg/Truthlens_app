@@ -1,0 +1,17 @@
+{
+  "name": "truthlens-qa-automation",
+  "version": "1.0.0",
+  "description": "Centralized Full-Stack QA, Security, Performance & AI/SLM Test Framework for TruthLens",
+  "main": "run-all.js",
+  "scripts": {
+    "test": "node run-all.js",
+    "report:excel": "node reports/generate_excel.js",
+    "report:html": "node reports/generate_html.js"
+  },
+  "dependencies": {
+    "axios": "^1.7.9",
+    "dotenv": "^16.4.7",
+    "exceljs": "^4.4.0",
+    "mysql2": "^3.11.5"
+  }
+}

@@ -1,0 +1,23 @@
+name: TruthLens Backend & Security QA
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  php-syntax-and-qa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+      - name: PHP Lint
+        run: find . -maxdepth 3 -name "*.php" -not -path "./vendor/*" -exec php -l {} +
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install QA dependencies
+        working-directory: qa-automation
+        run: npm install

@@ -29,4 +29,6 @@ upload/
 scratch/
 .idea/
 .vscode/
+qa-automation/node_modules/
+qa-automation/reports/
 

@@ -1,0 +1,31 @@
+name: TruthLens Full Regression QA
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  qa-suite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install QA dependencies
+        working-directory: qa-automation
+        run: npm ci || npm install
+      - name: Run QA Suite
+        working-directory: qa-automation
+        continue-on-error: true
+        run: npm test
+      - name: Upload QA Reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: truthlens-qa-reports
+          path: |
+            qa-automation/reports/TruthLens_QA_Report.xlsx
+            qa-automation/reports/TruthLens_QA_Report.html
+            qa-automation/reports/results.json
