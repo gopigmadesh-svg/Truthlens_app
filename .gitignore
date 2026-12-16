@@ -4,6 +4,10 @@
 .ev
 !.env.example
 config/.auth_secret
+truthlense apk
+*.jks
+*.p12
+*.keystore
 
 # Python environments, caches & large model weights
 venv/
